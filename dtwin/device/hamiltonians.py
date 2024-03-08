@@ -62,7 +62,7 @@ class Hamiltonian(ABC):
 
 
 
-class QHAHamiltonian(Hamiltonian):
+class QHarmOscHamiltonian(Hamiltonian):
     pass
 
 
