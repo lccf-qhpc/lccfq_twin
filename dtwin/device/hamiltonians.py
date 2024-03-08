@@ -96,17 +96,11 @@ class TransmonHamiltonian(Hamiltonian):
         self.ops = qt.destroy(dim), qt.create(dim)
         b = self.ops[0]
 
-        # Create and store the coefficients
-        self.coeffs = (
-                -EJ * (((2 * EC) / EJ) ** (1 / 4)),
-                -np.sqrt((EJ * EC) / 2)
-        )
-
         # Create the Hamiltonian
         self.H = sum(
             [
-                self.coeffs[0] * (b.dag() + b).cosm(),
-                self.coeffs[0] * (b.dag() - b) ** 2
+                -EJ * ((((2 * EC) / EJ) ** (1 / 4))*(b.dag() + b)).cosm(),
+                -np.sqrt((EJ * EC) / 2) * (b.dag() - b) ** 2
             ]
         )
 
