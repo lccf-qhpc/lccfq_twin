@@ -6,6 +6,7 @@ __copyright__   = "Copyright 2024, University of Illinois Urbana-Champaign"
 from abc import ABC, abstractmethod
 from scipy import constants as cnst
 from typing import List, Dict, Tuple
+from base import Hamiltonian
 
 import qutip as qt
 import numpy as np
@@ -39,40 +40,6 @@ class Utils:
         :return: interaction Hamiltonian
         """
         pass
-
-class Hamiltonian(ABC):
-    """
-    Abstract class required to implement any Hamiltonian
-    """
-
-    def __init__(self):
-        """
-        Base code for all concrete instances
-        """
-        self.ops = None
-        self.H = None
-
-    def ops(self) -> Tuple:
-        """Get the annihilation and creation operators
-
-        :return: tuple containing the annihilation and creation operators in that order
-        """
-        return self.ops()
-
-    @abstractmethod
-    def eigvals(self):
-        pass
-
-    @abstractmethod
-    def eigvecs(self):
-        pass
-
-    def H(self):
-        """Get the QuTiP Hamiltonian
-
-        :return: QuTiP object containing the Hamiltonian
-        """
-        return self.H
 
 
 class QHarmOscHamiltonian(Hamiltonian):

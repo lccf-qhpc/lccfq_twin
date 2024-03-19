@@ -1,0 +1,42 @@
+"""base.py: base methods for Hamiltonians."""
+
+__author__      = "Santiago Nunez-Corrales and Samihr Hermes"
+__copyright__   = "Copyright 2024, University of Illinois Urbana-Champaign"
+
+from abc import ABC, abstractmethod
+from typing import List, Dict, Tuple
+
+
+class Hamiltonian(ABC):
+    """
+    Abstract class required to implement any Hamiltonian
+    """
+
+    def __init__(self):
+        """
+        Base code for all concrete instances
+        """
+        self.ops = None
+        self.H = None
+
+    def ops(self) -> Tuple:
+        """Get the annihilation and creation operators
+
+        :return: tuple containing the annihilation and creation operators in that order
+        """
+        return self.ops()
+
+    @abstractmethod
+    def eigvals(self):
+        pass
+
+    @abstractmethod
+    def eigvecs(self):
+        pass
+
+    def H(self):
+        """Get the QuTiP Hamiltonian
+
+        :return: QuTiP object containing the Hamiltonian
+        """
+        return self.H
