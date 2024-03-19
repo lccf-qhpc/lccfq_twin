@@ -60,8 +60,6 @@ class Hamiltonian(ABC):
         return self.H
 
 
-
-
 class QHarmOscHamiltonian(Hamiltonian):
     pass
 
@@ -103,10 +101,6 @@ class TransmonHamiltonian(Hamiltonian):
                 -np.sqrt((EJ * EC) / 2) * (b.dag() - b) ** 2
             ]
         )
-
-
-class InteractionHamiltonian(Hamiltonian):
-    pass
 
 
 class JCHamiltonian(Hamiltonian):
