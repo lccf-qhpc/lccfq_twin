@@ -34,7 +34,6 @@ class Hamiltonian(ABC):
         Base code for all concrete instances
         """
         self.ops = None
-        self.coeffs = None
         self.H = None
 
     def ops(self) -> Tuple:
