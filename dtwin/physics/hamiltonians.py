@@ -9,6 +9,7 @@ from typing import List, Dict, Tuple
 
 import qutip as qt
 import numpy as np
+from sympy.physics.quantum.sho1d import Hamiltonian
 
 
 class TransmonHamiltonianException(Exception):
@@ -23,6 +24,22 @@ class TransmonHamiltonianException(Exception):
 class HamiltonianFactory:
     pass
 
+
+class Utils:
+    """
+    Utilities to manage and compose Hamiltonians
+    """
+
+    def H_int(self, Ha: Hamiltonian, Hb: Hamiltonian, c: float) -> Hamiltonian:
+        """
+        Obtain an interaction Hamiltonian from two Hamiltonians
+
+        :param Ha: first Hamiltonian
+        :param Hb: second Hamiltonian
+        :param c: coupling constant
+        :return: interaction Hamiltonian
+        """
+        pass
 
 class Hamiltonian(ABC):
     """
