@@ -9,7 +9,6 @@ from typing import List, Dict, Tuple
 
 import qutip as qt
 import numpy as np
-from sympy.physics.quantum.sho1d import Hamiltonian
 
 
 class TransmonHamiltonianException(Exception):
