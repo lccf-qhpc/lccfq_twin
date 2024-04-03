@@ -17,6 +17,7 @@ Assumptions:
  *If data is from OPX, names of fields assumed to be ssb_frequency and signal
  *If data is from VNA, names of fields assumed to be frequency and trace. Both of these
  conventions are set in the `data_names` function.
+ *There is a reference to a VNA, which should be active in the instrument server
 """
 
 import logging
@@ -50,7 +51,7 @@ def data_names(instr_is_opx: bool) -> str:
     else: return 'frequency', 'trace'
 
 
-def read_data(fp: str, instr_is_opx: bool) -> Tuple[np.ndarray]:
+def read_data(fp: str, instr_is_opx: bool, lo_freqs: list=None) -> Tuple[np.ndarray]:
     """Function that reads data from a filepath and unpacks
     frequency, magnitude, phase to be a one-dimensional arrays
     
@@ -67,20 +68,20 @@ def read_data(fp: str, instr_is_opx: bool) -> Tuple[np.ndarray]:
     response = data.data_vals(response_name)
     
     if instr_is_opx:
-        freqs=np.zeros((len(freq), 350))
-        for i, f in enumerate(freq):
+        freqs=np.zeros((len(response), 350))
+        for i, f in enumerate(frequency):
             freqs[i] = np.array(f).mean(axis=0)
             freqs[i] += lo_freqs[i]
         frequency = freqs.flatten()
 
-        mag = np.abs(signal)
-        magnitude = np.zeros((len(signal), 350))
+        mag = np.abs(response)
+        magnitude = np.zeros((len(response), 350))
         for i, m in enumerate(mag):
             magnitude[i] = m.mean(axis=0)
         magnitude = magnitude.flatten()
 
-        ph = np.arctan(np.imag(signal)/np.real(signal))
-        phase = np.zeros((len(signal), 350))
+        ph = np.arctan(np.imag(response)/np.real(response))
+        phase = np.zeros((len(response), 350))
         for i, p in enumerate(ph):
             phase[i] = p.mean(axis=0)
         phase = phase.flatten()
@@ -133,16 +134,17 @@ def find_freqs(lower_freq: int, upper_freq: int, num_resonators: int, instr_is_o
         if_sweep =  pulsed_resonator_spec(50e6, 400e6, step, num_reps=200)
         sweep = lo_sweep @ if_sweep
         data_loc, _ = run_measurement(sweep=sweep, name=msmt_name)
+
+        freqs, magnitude, phase = read_data(data_loc.joinpath("data.ddh5"), instr_is_opx, lo_freqs)
     else:
+        lo_freqs = None
         vna.center_freq = (upper_freq+lower_freq)/2
         vna.span = (upper_freq-lower_freq)/2
         vna_measurement_defaults(fc=(upper_freq+lower_freq)/2, fs=(upper_freq-lower_freq)/2, pwr=0, avg=20, pts=1001, bw=1000)
         sweep = once(vna_measurements.current_vna_trace)
         data_loc, _ = run_measurement(sweep=sweep, name=msmt_name)
 
-    freqs, magnitude, phase = read_data(data_loc.joinpath("data.ddh5"), instr_is_opx) 
-    wide_freqs = freqs.copy()
-    wide_magnitude = magnitude.copy()
+        freqs, magnitude, phase = read_data(data_loc.joinpath("data.ddh5"), instr_is_opx) 
     spline = CubicSpline(freqs, phase)
     spline = spline(freqs, 2)
 
