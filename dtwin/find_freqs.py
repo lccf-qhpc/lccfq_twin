@@ -1,22 +1,24 @@
 """
 find_freqs.py: routine to find resonant frequencies in dispersive readout
+Function assumes an active parameter manager. A wide sweep is performed over bounds
+passed to the function. The data is processed and interpolating spline of unwrapped
+phase is computed. The second derivative of the spline shows the largest deviations.
+The largest n (n number of resonators) deviations from the mean in the spline which
+are also greater than some standard dev. cutoff are taken as candidate frequencies.
+Narrower sweeps are then performed over ~20MHz around the candidate frequencies and
+spline is recalculated for these measurements. The resulting largest variations in
+spline are taken to be the resonant frequency for each zoomed in sweep.
 """
-__author__      = "Oliver Wolff"
-__copyright__   = "Copyright 2024, University of Illinois Urbana-Champaign"
 
 
 import numpy as np
 import matplotlib.pyplot as plt
-import scipy
 from scipy.signal import find_peaks
-from scipy.signal import find_peaks_cwt
 from scipy.interpolate import CubicSpline
-from scipy.stats import norm
-import subprocess
 from labcore.measurement import *
-# from qm.qua import *
+from qm.qua import *
 from my_experiment_setup_opx import *
-# from my_experiment_setup_vna import *
+from my_experiment_setup_vna import *
 from labcore.data.datadict_storage import datadict_from_hdf5
 from qcui_measurement.opx.single_transmon import *
 
@@ -31,7 +33,15 @@ def data_names(instr_is_opx: bool):
     else: return 'frequency', 'trace'
 
 
-def read_data(fp: str, instr_is_opx: bool):
+def read_data(fp: str, instr_is_opx: bool) -> tuple:
+    """Function that reads data from a filepath and unpacks
+    frequency, magnitude, phase to be a one-dimensional arrays
+    
+    :param fp: the filepath where data is stored
+    param instr_is_opx: boolean indicating whether data is from vna or opx
+    
+    :return: tuple of frequency, magnitude, unwrapped phase
+    """
     print('for filepath: ', fp)
     frequency_name, response_name = data_names(instr_is_opx)
     
@@ -81,8 +91,19 @@ def recalibrate() :
 	setup_qubit_measurement_defaults(repetition_delay=10_000)
 
 
-def find_freqs(lower_freq: int, upper_freq: int, num_resonators: int, instr_is_opx: bool, msmt_name: str) -> tuple:
-    freqs_list=[] # list of identified frequencies
+def find_freqs(lower_freq: int, upper_freq: int, num_resonators: int, instr_is_opx: bool, msmt_name: str) -> list:
+    """Function to find resonator frequencies. Wide sweep measurement is automatically queued, then based
+    on largest fluctuations in unwrapped phase, performs narrower measurements around candidate frequencies.
+    
+    :param lower_freq: lower bound of wide sweep where resonators expected to be found
+    :param upper_freq: upper bound of wide sweep
+    :param num_resonators: number of resonators to identify
+    :param instr_is_opx: boolean indicating whether data comes from vna or opx
+    :param msmt_name: name of experiment for data filename
+    
+    :return: list of frequencies where resonators were identified"""
+
+    freqs_list=[]
     stdev_cutoff=2.5
     qubit = params.active.qubit()
 
