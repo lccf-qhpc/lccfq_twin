@@ -19,7 +19,7 @@ class Hamiltonian(ABC):
         self.ops = None
         self.H = None
 
-    def ops(self) -> Tuple:
+    def getOps(self) -> Tuple:
         """Get the annihilation and creation operators
 
         :return: tuple containing the annihilation and creation operators in that order
@@ -27,14 +27,14 @@ class Hamiltonian(ABC):
         return self.ops()
 
     @abstractmethod
-    def eigvals(self):
+    def getEigvals(self):
         pass
 
     @abstractmethod
-    def eigvecs(self):
+    def getEigvecs(self):
         pass
 
-    def H(self):
+    def getH(self):
         """Get the QuTiP Hamiltonian
 
         :return: QuTiP object containing the Hamiltonian

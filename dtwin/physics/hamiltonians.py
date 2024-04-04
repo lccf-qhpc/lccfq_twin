@@ -43,7 +43,22 @@ class Utils:
 
 
 class QHarmOscHamiltonian(Hamiltonian):
-    pass
+    """
+    Implementation for a quantum harmonic oscillator Hamiltonian
+    """
+
+    def __init__(self, E: float, dim: int = 5) -> None:
+        """
+        Initialize a quantum harmonic oscillator Hamiltonian
+
+        :param E: energy, proportional to frequency (by 2 pi factor)
+        :param dim: dimension of the Fock space
+        """
+        super().__init__()
+        dt = qt.tensor(qt.destroy(dim), qt.qeye(2))
+        cr = qt.tensor(qt.create(dim), qt.qeye(2))
+        self.ops = (dt, cr)
+        self.H = 2*np.pi*E*dt*cr
 
 
 class TransmonHamiltonian(Hamiltonian):
