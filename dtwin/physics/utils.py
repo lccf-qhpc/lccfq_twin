@@ -44,5 +44,4 @@ class Composer:
         }
 
         interaction.H = coupling * sum(Ha.get_main_ops()) * sum(Hb.get_main_ops())
-
         return interaction

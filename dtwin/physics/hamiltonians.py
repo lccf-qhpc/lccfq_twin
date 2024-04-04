@@ -3,11 +3,12 @@
 __author__      = "Santiago Nunez-Corrales and Samihr Hermes"
 __copyright__   = "Copyright 2024, University of Illinois Urbana-Champaign"
 
+from dtwin.physics.utils import HamiltonianType
+from dtwin.physics.utils import Composer as cmp
+
 from scipy import constants as cnst
 from typing import List, Dict, Tuple
 from base import Hamiltonian
-from utils import HamiltonianType
-
 import qutip as qt
 import numpy as np
 
@@ -129,6 +130,7 @@ class JCHamiltonian(Hamiltonian):
                  dim_r: int = 5,
                  dim_t: int = 2) -> None:
         """
+        Initialize the JC Hamiltonian. We assume no rotating wave approximation (RWA).
 
         :param Eres: Energy of the resonator
         :param EJ: Josephson energy of the transmon
@@ -152,6 +154,31 @@ class JCHamiltonian(Hamiltonian):
         resonator.extend_fock_space(transmon.get_fock_dim(), True)
         transmon.extend_fock_space(resonator.get_fock_dim(), False)
 
+        # 4. Compute the interaction Hamiltonian between the resonator and the transmon
+        interaction = cmp.simple_interaction(g, resonator, transmon)
+
+        # 5. Save all operators as needed
+        self.ops = {
+            HamiltonianType.JC: resonator.get_main_ops() + transmon.get_main_ops() + interaction.get_main_ops(),
+            HamiltonianType.TRACE: {
+                resonator.h_type: resonator.get_doppel_ops(),
+                transmon.h_type: transmon.get_doppel_ops()
+            }
+        }
+
+        # 6. Compute the JC Hamiltonian by adding all the other three together
+        self.H = resonator.H + transmon.H + interaction.H
+
+        # 7. Restore original operators to resonator and transmon
+        resonator.doppel_to_main()
+        transmon.doppel_to_main()
+
+    def compute_h(self) -> None:
+        """
+        Recompute the JC model as changes occur. In this case, we will not alter beyond JC. Hence, we do nothing.
+        :return: nothing
+        """
+        pass
 
 class RTRHamiltonian(Hamiltonian):
     pass

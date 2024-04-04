@@ -3,7 +3,7 @@
 __author__      = "Santiago Nunez-Corrales and Samihr Hermes"
 __copyright__   = "Copyright 2024, University of Illinois Urbana-Champaign"
 
-from utils import HamiltonianType
+from dtwin.physics.utils import HamiltonianType
 from qutip import tensor, qeye
 from typing import List
 
@@ -71,11 +71,13 @@ class Hamiltonian:
         """
         return self.ops['doppel']
 
-    def undoppel_ops(self) -> None:
+    def doppel_to_main(self) -> None:
         """
-        Remove existing doppelgängers of the main operators internally.
-        :return: nothing
+        Undo any changes done to main by copying doppelgängers back
+        and erasing them later
+        :return:
         """
+        self.ops[self.h_type] = self.ops['doppel']
         del self.ops['doppel']
 
     def get_fock_dim(self) -> int:
