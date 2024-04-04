@@ -3,25 +3,27 @@
 __author__      = "Santiago Nunez-Corrales and Samihr Hermes"
 __copyright__   = "Copyright 2024, University of Illinois Urbana-Champaign"
 
-from abc import ABC
+from utils import HamiltonianType
 from qutip import tensor, qeye
 from typing import List
 
-class Hamiltonian(ABC):
+
+class Hamiltonian:
     """
     Abstract class required to implement any Hamiltonian
 
-    Operators are stored hierarchically to maintain access to generating Fock subspaces
+    Operators are stored hierarchically to maintain traceability
     """
 
-    def __init__(self):
+    def __init__(self, h_type=HamiltonianType.BASE):
         """
         Base code for all concrete instances
         """
         self.ops = None
         self.H = None
+        self.h_type = h_type
 
-    def extend_Fock_space(self, ndim, first=True) -> None:
+    def extend_fock_space(self, ndim, first=True) -> None:
         """
         Extend the Fock space using a tensor product to produce the correct match
 
@@ -33,46 +35,58 @@ class Hamiltonian(ABC):
         # Identity for corresponding Fock space
         space = qeye(ndim)
 
-        # Extract the label of the top-most set of operators
-        topmost = self.ops.keys()[0]
-
         if first:
-            self.ops[topmost] = map(
+            self.ops[self.h_type] = map(
                 lambda op: tensor(op, space),
-                self.ops[topmost]
+                self.ops[self.h_type]
             )
         else:
-            self.ops[topmost] = map(
+            self.ops[self.h_type] = map(
                 lambda op: tensor(space, op),
-                self.ops[topmost]
+                self.ops[self.h_type]
             )
+
+        # Compute the Hamiltonian again in the new basis
+        self.compute_h()
 
     def get_main_ops(self) -> List:
         """
         Return the main operators
         :return: list of operators used in actual computations
         """
-        topmost = self.ops.keys()[0]
-        return self.ops[topmost]
+        return self.ops[self.h_type]
 
-    def __doppel_ops(self) -> None:
+    def doppel_ops(self) -> None:
         """
         Create doppelgängers of the main operators internally.
         :return: nothing
         """
         self.ops['doppel'] = self.get_main_ops()
 
-    def __undoppel_ops(self) -> None:
+    def get_doppel_ops(self) -> List:
+        """
+        Obtain the doppelgängers of the operators. This should except after deletion.
+
+        :return: List of doopelgänger operators
+        """
+        return self.ops['doppel']
+
+    def undoppel_ops(self) -> None:
         """
         Remove existing doppelgängers of the main operators internally.
         :return: nothing
         """
-        self.ops['doppel'] = self.get_main_ops()
+        del self.ops['doppel']
 
     def get_fock_dim(self) -> int:
         """
         Obtain the dimension of the Fock space spanned by the operators
         :return: integer dimension of the Fock space
         """
-        topmost = self.ops.keys()[0]
-        return len(self.ops[topmost])
+        return len(self.ops[self.h_type])
+
+    def compute_h(self, *args) -> None:
+        """
+        Placeholder function to compute the Hamiltonian as needed. To be overridden by derived classes.
+        """
+        pass
