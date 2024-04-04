@@ -12,6 +12,10 @@
 * Oliver Wolff (Physics, UIUC)
 * Samihr Hermes (Physics, UIUC)
 
+### Contributors
+
+* Marcos Frenkel (Pfaff Lab/NCSA, UIUC)
+
 ## Introduction
 
 `QDTwin` is an extensible digital twin model for superconducting quantum hardware written in Python. A *digital 
