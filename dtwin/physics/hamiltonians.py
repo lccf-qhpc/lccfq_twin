@@ -139,35 +139,35 @@ class JCHamiltonian(Hamiltonian):
         super().__init__(HamiltonianType.JC)
 
         # 1. Initialize each independent Hamiltonian
-        resonator = QHOHamiltonian(Eres, dim_r)
-        transmon = TransmonHamiltonian(EJ, EC, ng, dim_t)
+        resn = QHOHamiltonian(Eres, dim_r)
+        trns = TransmonHamiltonian(EJ, EC, ng, dim_t)
 
         # 2. Make doppelgängers
-        resonator.doppel_ops()
-        transmon.doppel_ops()
+        resn.doppel_ops()
+        trns.doppel_ops()
 
         # 3. Extend the main Fock spaces to match operators and update H internally
-        resonator.extend_fock_space(transmon.get_fock_dim(), True)
-        transmon.extend_fock_space(resonator.get_fock_dim(), False)
+        resn.extend_fock_space(trns.get_fock_dim(), True)
+        trns.extend_fock_space(resn.get_fock_dim(), False)
 
         # 4. Compute the interaction Hamiltonian between the resonator and the transmon
-        interaction = cmp.simple_interaction(g, resonator, transmon)
+        intr = cmp.simple_interaction(g, resn, trns)
 
         # 5. Save all operators as needed
         self.ops = {
-            HamiltonianType.JC: resonator.get_main_ops() + transmon.get_main_ops() + interaction.get_main_ops(),
+            HamiltonianType.JC: resn.get_main_ops() + trns.get_main_ops() + intr.get_main_ops(),
             HamiltonianType.TRACE: {
-                resonator.h_type: resonator.get_doppel_ops(),
-                transmon.h_type: transmon.get_doppel_ops()
+                resn.h_type: resn.get_doppel_ops(),
+                trns.h_type: trns.get_doppel_ops()
             }
         }
 
         # 6. Compute the JC Hamiltonian by adding all the other three together
-        self.H = resonator.H + transmon.H + interaction.H
+        self.H = resn.H + trns.H + intr.H
 
         # 7. Restore original operators to resonator and transmon
-        resonator.doppel_to_main()
-        transmon.doppel_to_main()
+        resn.doppel_to_main()
+        trns.doppel_to_main()
 
     def compute_h(self) -> None:
         """
