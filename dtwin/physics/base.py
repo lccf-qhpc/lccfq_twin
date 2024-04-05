@@ -1,11 +1,20 @@
 """base.py: base methods for Hamiltonians."""
 
-__author__      = "Santiago Nunez-Corrales and Samihr Hermes"
-__copyright__   = "Copyright 2024, University of Illinois Urbana-Champaign"
+__author__ = "Santiago Nunez-Corrales and Samihr Hermes"
+__copyright__ = "Copyright 2024, University of Illinois Urbana-Champaign"
 
-from dtwin.physics.utils import HamiltonianType
 from qutip import tensor, qeye
 from typing import List
+from enum import Enum
+
+
+class HamiltonianType(Enum):
+    BASE = 'base'
+    QHO = 'qho'
+    TRANSMON = 'transmon'
+    INTERACTION = 'interaction'
+    JC = 'jc'
+    TRACE = 'trace'
 
 
 class Hamiltonian:

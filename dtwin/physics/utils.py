@@ -3,17 +3,7 @@
 __author__      = "Santiago Nunez-Corrales"
 __copyright__   = "Copyright 2024, University of Illinois Urbana-Champaign"
 
-from base import Hamiltonian
-from enum import Enum
-
-
-class HamiltonianType(Enum):
-    BASE = 'base'
-    QHO = 'qho'
-    TRANSMON = 'transmon'
-    INTERACTION = 'interaction'
-    JC = 'jc'
-    TRACE = 'trace'
+from dtwin.physics.base import Hamiltonian, HamiltonianType
 
 
 class Composer:

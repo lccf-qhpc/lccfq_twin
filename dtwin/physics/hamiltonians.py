@@ -3,12 +3,8 @@
 __author__      = "Santiago Nunez-Corrales and Samihr Hermes"
 __copyright__   = "Copyright 2024, University of Illinois Urbana-Champaign"
 
-from dtwin.physics.utils import HamiltonianType
 from dtwin.physics.utils import Composer as cmp
-
-from scipy import constants as cnst
-from typing import List, Dict, Tuple
-from base import Hamiltonian
+from dtwin.physics.base import Hamiltonian, HamiltonianType
 import qutip as qt
 import numpy as np
 
