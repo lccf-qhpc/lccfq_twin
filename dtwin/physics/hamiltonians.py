@@ -50,7 +50,7 @@ class QHOHamiltonian(Hamiltonian):
         # Provide an initial computation with new values
         self.compute_h()
 
-    def compute_op(self) -> None:
+    def compute_h(self) -> None:
         """
         Compute the QHO Hamiltonian
         :return:
