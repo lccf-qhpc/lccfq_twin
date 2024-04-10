@@ -1,0 +1,246 @@
+"""
+find_freqs.py: routine to find resonant frequencies in dispersive readout
+
+Function assumes an active parameter manager. A wide sweep is performed
+over bounds passed to the function. The data is processed and interpolating spline of unwrapped
+phase is computed. The second derivative of the spline shows the largest deviations.
+The largest n (n number of resonators) deviations from the mean in the spline which
+are also greater than some standard dev. cutoff are taken as candidate frequencies.
+Narrower sweeps are then performed over ~20MHz around the candidate frequencies and
+spline is recalculated for these measurements. The resulting largest variations in
+spline are taken to be the resonant frequency for each zoomed in sweep.
+
+Assumptions:
+ *There will be an instance of the parameter manager called params, passed in from my_experiment_setup
+ *Parameter manager assumed to have, at minimum, parameters `params.qubit.readout.LO` (GHz),
+`params.qubit.readout.IF` (MHz), and `params.active_qubit`
+ *If data is from OPX, names of fields assumed to be ssb_frequency and signal
+ *If data is from VNA, names of fields assumed to be frequency and trace. Both of these
+ conventions are set in the `data_names` function.
+ *There is a reference to a VNA, which should be active in the instrument server
+"""
+
+
+import logging
+from typing import Tuple, List, Dict, Union
+import numpy as np
+import matplotlib.pyplot as plt
+from scipy.signal import find_peaks
+from scipy.interpolate import CubicSpline
+from labcore.measurement.sweep import sweep_parameter, once
+from labcore.data.datadict_storage import datadict_from_hdf5
+from labcore.setup_measurements import run_measurement
+from my_experiment_setup import setup_qubit_measurement_defaults, params
+from qcui_measurement.opx.single_transmon import pulsed_resonator_spec
+
+logger = logging.getLogger(__name__)
+
+try:
+    from my_experiment_setup import vna_measurement_defaults, vna_measurements
+    # FIXME: when VNA added to measurement, change to: from qcui_measurement.vna import *
+except ImportError:
+    logger.debug('No VNA methods in my_experiment_setup')
+
+# buffer to prevent measuring over zero in IF
+BUFFER = 50e6
+# maximum IF range of the OPX
+IF_RANGE = 400e6
+# step size for OPX measurements
+STEP = 1e6
+# maximum width of responses you could see from one resonator
+SPAN = 20e6
+
+def find_peaks(data: np.ndarray, prominence: float=0, width: float=0) -> Tuple[List[int], Dict[str, float]]:
+    """Finds peaks of given array according to scipy find_peaks method
+    
+    :param data: array of data to find peaks of
+    :param prominence: minimum prominence of peaks. default set to zero
+    :param width: minimum width of peaks. default set to zero
+    :return: array of peak indices identified by find_peaks"""
+    peaks, properties = find_peaks(data, prominence=prominence, width=width)
+    return peaks, properties
+
+
+def data_names(instr_is_opx: bool) -> Tuple[str, str]:
+    """Returns names that data for frequency and response are saved under for OPX and VNA
+    :param instr_is_opx: Boolean indicating whether the data is from OPX or VNA
+    :return: tuple of the appropriate data names for the measurement"""
+    if instr_is_opx: return 'ssb_frequency', 'signal'
+    else: return 'frequency', 'trace'
+
+
+def read_data(fp: str, instr_is_opx: bool, lo_freqs: list=None) -> Tuple[np.ndarray]:
+    """Function that reads data from a filepath and unpacks
+    frequency, magnitude, phase to be a one-dimensional arrays
+    
+    :param fp: the filepath where data is stored
+    :param instr_is_opx: boolean indicating whether data is from vna or opx
+    :return: tuple of frequency, magnitude, unwrapped phase"""
+    logger.debug('Reading data for filepath: ', fp)
+    frequency_name, response_name = data_names(instr_is_opx)
+    
+    data = datadict_from_hdf5(fp)
+    frequency = data.data_vals(frequency_name)
+    response = data.data_vals(response_name)
+    
+    if instr_is_opx:
+        freqs=np.zeros((len(response), (IF_RANGE-BUFFER)/STEP))
+        for i, f in enumerate(frequency):
+            freqs[i] = np.array(f).mean(axis=0)
+            freqs[i] += lo_freqs[i]
+        frequency = freqs.flatten()
+
+        mag = np.abs(response)
+        magnitude = np.zeros((len(response), (IF_RANGE-BUFFER)/STEP))
+        for i, m in enumerate(mag):
+            magnitude[i] = m.mean(axis=0)
+        magnitude = magnitude.flatten()
+
+        ph = np.arctan(np.imag(response)/np.real(response))
+        phase = np.zeros((len(response), (IF_RANGE-BUFFER)/STEP))
+        for i, p in enumerate(ph):
+            phase[i] = p.mean(axis=0)
+        phase = phase.flatten()
+
+        for p in phase:
+            for i in range(len(p)-1):
+                if (p[i+1]-p[i])<0.1:
+                    p[i+1:]+=np.pi
+        
+    else:
+        logger.info('got VNA trace')
+        magnitude = [np.abs(x) for x in response]
+        magnitude=np.array([x-np.mean(magnitude) for x in magnitude])
+        
+        phase=np.array([np.arctan( np.imag(x)/np.real(x) ) for x in response])
+        for i in range(len(phase)-1):
+            if phase[i+1]-phase[i]<0.1:
+                phase[i+1:]+=2*np.pi
+
+    return frequency, magnitude, phase
+
+
+
+def recalibrate():
+    """Recalibrates mixers on Octave for OPX"""
+    setup_qubit_measurement_defaults(repetition_delay=10_000)
+
+
+def find_freqs(lower_freq: int, upper_freq: int, num_resonators: int, instr_is_opx: bool, msmt_name: str) -> List[int]:
+    """Function to find resonator frequencies. Wide sweep measurement is automatically queued, then based
+    on largest fluctuations in unwrapped phase, performs narrower measurements around candidate frequencies.
+    
+    :param lower_freq: lower bound of wide sweep where resonators expected to be found
+    :param upper_freq: upper bound of wide sweep
+    :param num_resonators: number of resonators to identify
+    :param instr_is_opx: boolean is True when data comes from OPX, False when data from VNA
+    :param msmt_name: name of experiment for data filename
+    :return: list of frequencies where resonators were identified"""
+    freqs_list=[]
+    stdev_cutoff=2.5
+    qubit = params.active.qubit()
+
+    if instr_is_opx:
+        lo_freqs = list(range(int(lower_freq-BUFFER), int(upper_freq), int(IF_RANGE-BUFFER)))
+
+        lo_sweep = sweep_parameter(params.qubit.readout.LO, lo_freqs, recalibrate)
+        if_sweep =  pulsed_resonator_spec(BUFFER, IF_RANGE, STEP, num_reps=200)
+        sweep = lo_sweep @ if_sweep
+        data_loc, _ = run_measurement(sweep=sweep, name=msmt_name)
+
+        freqs, magnitude, phase = read_data(data_loc.joinpath("data.ddh5"), instr_is_opx, lo_freqs)
+    else:
+        lo_freqs = None
+        vna.center_freq = (upper_freq+lower_freq)/2
+        vna.span = (upper_freq-lower_freq)/2
+        vna_measurement_defaults(fc=(upper_freq+lower_freq)/2, fs=(upper_freq-lower_freq)/2, pwr=0, avg=20, pts=1001, bw=1000)
+        sweep = once(vna_measurements.current_vna_trace)
+        data_loc, _ = run_measurement(sweep=sweep, name=msmt_name)
+
+        freqs, magnitude, phase = read_data(data_loc.joinpath("data.ddh5"), instr_is_opx)
+
+    spline = CubicSpline(freqs, phase)
+    spline = spline(freqs, 2)
+
+    peaks, properties = find_peaks(spline)
+    devs_from_mean = [(s-np.mean(spline))/np.std(spline) for s in spline]
+
+    duplicates = True # handling if there are multiple data points that are all on the same peak
+    while duplicates: 
+        duplicates_resolved = True
+        argp = np.sort(np.argpartition(spline, -num_resonators)[-num_resonators:])
+        
+        for i in range(len(argp)-1):
+            for j in range(i+1, len(argp)):
+                if np.abs(freqs[argp[i]]-freqs[argp[j]]) < SPAN:
+                    duplicates_resolved = False
+
+                    if spline[argp[i]] >= spline[argp[j]]: spline[argp[j]]=0; logger.debug('deleted extra ind at', argp[j])
+                    else: spline[argp[i]] = 0; logger.debug('deleted extra ind at', argp[i])
+                    break
+                    
+        if duplicates_resolved: duplicates = False
+    
+    candidate_inds = [p for p, d in zip(argp, devs_from_mean) if d>=stdev_cutoff]
+    logger.debug('CANDIDATE INDS: ', candidate_inds)
+    logger.debug('CANDIDATE FREQUENCIES: ', freqs[candidate_inds])
+
+    if len(candidate_inds)==0: # handling if there are no candidate peaks found
+        logger.info('No resonator frequencies found')
+        f, (ax1, ax2) = plt.subplots(2, 1, sharey=False, figsize=(12, 6))
+        ax1.plot(freqs, magnitude)
+        ax1.set_ylabel('Magnitude of signal')
+        ax2.plot(freqs, phase)
+        ax2.set_xlabel('Frequency')
+        ax2.set_ylabel('Phase of signal (rad)')
+        # plt.show()
+        return candidate_inds
+
+    for f in freqs[candidate_inds]:
+        logger.debug('GOING INTO LOOP AROUND FREQUENCY ', f)
+        lower_freq = f-SPAN
+        upper_freq = f+SPAN
+        
+        if instr_is_opx:
+            params.qubit.readout.LO(lower_freq-BUFFER)
+            setup_qubit_measurement_defaults(repetition_delay=10_000)
+
+            sweep = pulsed_resonator_spec(BUFFER, BUFFER+SPAN, STEP, num_reps=200)
+            data_loc, _ = run_measurement(sweep=sweep, name=msmt_name)
+        else:
+            vna.center_freq = (upper_freq+lower_freq)/2
+            vna.span = (upper_freq-lower_freq)/2
+            vna_measurement_defaults(fc=(upper_freq+lower_freq)/2, fs=(upper_freq-lower_freq)/2, pwr=0, avg=20, pts=1001, bw=1000)
+            sweep = once(vna_measurements.current_vna_trace)
+            data_loc, _ = run_measurement(sweep=sweep, name=msmt_name)    
+        
+        freqs, magnitude, phase = read_data(data_loc.joinpath("data.ddh5"), instr_is_opx)
+        
+        ud = [-m for m in magnitude] # inverting magnitude to find valleys, then extracting properties
+        peaks, properties = find_peaks(ud)
+        prominences = properties['prominences']
+        max_ind = np.argmax(prominences)
+
+        freqs_list.append(freqs[peaks[max_ind]]) # finding the frequencies and widths corresponding to resonator
+        
+        # plt.plot(freqs, magnitude)
+        # plt.axvline(freqs[peaks[max_ind]], color='red')
+        # plt.show()
+    
+    # plt.figure(figsize=(10, 6))
+    # plt.plot(wide_freqs, wide_magnitude, color='blue')
+    # plt.xlabel('Frequency (Hz)')
+    # plt.ylabel('Magnitude response')
+    # for f in freqs_list:
+    #     plt.axvline(f, color='red')
+    # plt.show()
+
+    return np.unique(freqs_list)
+
+
+if __name__ == "__main__":
+
+    f = find_freqs(lower_freq=3.2e9, upper_freq=3.7e9, num_steps=200, num_resonators=3, msmt_name='test', instr_is_opx=True)
+    logger.info('identified frequencies: ')
+
+    
