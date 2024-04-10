@@ -20,6 +20,7 @@ Assumptions:
  *There is a reference to a VNA, which should be active in the instrument server
 """
 
+
 import logging
 from typing import Tuple, List, Dict, Union
 import numpy as np
@@ -46,7 +47,8 @@ BUFFER = 50e6
 IF_RANGE = 400e6
 # step size for OPX measurements
 STEP = 1e6
-
+# maximum width of responses you could see from one resonator
+SPAN = 20e6
 
 def find_peaks(data: np.ndarray, prominence: float=0, width: float=0) -> Tuple[List[int], Dict[str, float]]:
     """Finds peaks of given array according to scipy find_peaks method
@@ -120,7 +122,8 @@ def read_data(fp: str, instr_is_opx: bool, lo_freqs: list=None) -> Tuple[np.ndar
 
 
 def recalibrate():
-	setup_qubit_measurement_defaults(repetition_delay=10_000)
+    """Recalibrates mixers on Octave for OPX"""
+    setup_qubit_measurement_defaults(repetition_delay=10_000)
 
 
 def find_freqs(lower_freq: int, upper_freq: int, num_resonators: int, instr_is_opx: bool, msmt_name: str) -> List[int]:
@@ -169,7 +172,7 @@ def find_freqs(lower_freq: int, upper_freq: int, num_resonators: int, instr_is_o
         
         for i in range(len(argp)-1):
             for j in range(i+1, len(argp)):
-                if np.abs(freqs[argp[i]]-freqs[argp[j]]) < 20e6:
+                if np.abs(freqs[argp[i]]-freqs[argp[j]]) < SPAN:
                     duplicates_resolved = False
 
                     if spline[argp[i]] >= spline[argp[j]]: spline[argp[j]]=0; logger.debug('deleted extra ind at', argp[j])
@@ -195,16 +198,14 @@ def find_freqs(lower_freq: int, upper_freq: int, num_resonators: int, instr_is_o
 
     for f in freqs[candidate_inds]:
         logger.debug('GOING INTO LOOP AROUND FREQUENCY ', f)
-        span=20e6
-        lower_freq = f-span
-        upper_freq = f+span
-        step=1e6
+        lower_freq = f-SPAN
+        upper_freq = f+SPAN
         
         if instr_is_opx:
             params.qubit.readout.LO(lower_freq-BUFFER)
             setup_qubit_measurement_defaults(repetition_delay=10_000)
 
-            sweep = pulsed_resonator_spec(BUFFER, BUFFER+span, STEP, num_reps=200)
+            sweep = pulsed_resonator_spec(BUFFER, BUFFER+SPAN, STEP, num_reps=200)
             data_loc, _ = run_measurement(sweep=sweep, name=msmt_name)
         else:
             vna.center_freq = (upper_freq+lower_freq)/2
