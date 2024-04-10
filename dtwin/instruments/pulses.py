@@ -3,7 +3,6 @@
 __author__      = "Oliver Wolff, Santiago Nunez-Corrales, Samihr Hermes"
 __copyright__   = "Copyright 2024, University of Illinois Urbana-Champaign"
 
-import operator
 from itertools import chain
 from enum import Enum
 from scipy.signal import *
@@ -31,7 +30,7 @@ class WaveformException(Exception):
 
 class Pulse:
     """
-    Generic pulse that will be sent to devices in fridge
+    Generic pulse that will be sent to simulated devices in fridge
 
     :param frequency: frequency of pulse
     :param length: pulse duration to define length of created pulse
@@ -137,66 +136,6 @@ class ConstantPulse(Pulse):
         self.inphase, self.quadrature = amp * inphase, amp * quadrature
 
 
-class PulseFactory(Pulse):
-#     """
-#     Class which creates complex pulses from basic building blocks
-
-#     :param frequency: frequency of pulse
-#     :param length: pulse duration to define length of created pulse
-#     """
-#     def __init__(self, length: float) -> None:
-#         super().__init__(frequency=0, length=length)
-#         self.inphase = np.array([])
-#         self.quadrature = np.array([])
-#         self.length = length
-
-#     def concatenate(self, pulse_i, pulse_q, pulse_t) -> Pulse:
-#         """
-#         Function which concatenates the array-like attributes of two pulses
-        
-#         :param pulse_i: the inphase component of another pulse
-#         :param pulse_q: the quadrature component of another pulse
-#         :param pulse_t: the time array associated with the other pulse
-#         """
-#         self.inphase = list(chain.from_iterable(pulse_i))
-#         self.quadrature = list(chain.from_iterable(pulse_q))
-
-#         t = pulse_t.flatten()
-
-#         for i in range(len(t)-1):
-#             if t[i+1]<t[i]:
-#                 t[i+1:]+=t[i]-t[i+1]
-#         self.t = t
-
-#     def __add__(self, other: Pulse) -> Pulse:
-#         """
-#         Function to superimpose pulses. Pulses must have same number of datapoints.
-        
-#         :param other: Pulse whose components are to be added to self
-#         :return: superimposed pulses
-#         """
-#         if not isinstance(other, Pulse):
-#             raise WaveformException(f'+ may not be used between Pulse and object of type {type(other)}')
-        
-#         if not (
-#             len(self.inphase) == len(other.inphase) and
-#             len(self.quadrature) == len(other.quadrature)
-#         ):
-#             raise WaveformException('Pulses with different numbers of sample points may not be superimposed')
-        
-#         if not (self.t == other.t).all:
-#             raise WaveformException('Superimposed pulses must be defined over the same time span')
-        
-
-#         pulse = Pulse(frequency=0, length=self.length, amp=self.amp + other.amp)
-#         pulse.inphase = self.inphase + other.inphase
-#         pulse.quadrature = self.quadrature + other.quadrature
-#         pulse.t = self.t
-
-#         return pulse
-    pass
-
-
 class WaveformGenerator:
     """
     A simple waveform generator to create custom pulses
@@ -258,8 +197,8 @@ class WaveformGenerator:
         t = pulse_t.flatten()
 
         for i in range(len(t)-1):
-            if t[i+1]<t[i]:
-                t[i+1:]+=t[i]-t[i+1]
+            if t[i+1] < t[i]:
+                t[i+1:] += t[i]-t[i+1]
         pulse.t = t
 
         return pulse
