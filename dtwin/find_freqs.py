@@ -36,17 +36,33 @@ logger = logging.getLogger(__name__)
 
 try:
     from my_experiment_setup import vna_measurement_defaults, vna_measurements
-    # FIXME: when VNA added to measurement, change to from qcui_measurement.vna import *
+    # FIXME: when VNA added to measurement, change to: from qcui_measurement.vna import *
 except ImportError:
     logger.debug('No VNA methods in my_experiment_setup')
 
+# buffer to prevent measuring over zero in IF
+BUFFER = 50e6
+# maximum IF range of the OPX
+IF_RANGE = 400e6
+# step size for OPX measurements
+STEP = 1e6
+
 
 def find_peaks(data: np.ndarray, prominence: float=0, width: float=0) -> Tuple[List[int], Dict[str, float]]:
+    """Finds peaks of given array according to scipy find_peaks method
+    
+    :param data: array of data to find peaks of
+    :param prominence: minimum prominence of peaks. default set to zero
+    :param width: minimum width of peaks. default set to zero
+    :return: array of peak indices identified by find_peaks"""
     peaks, properties = find_peaks(data, prominence=prominence, width=width)
     return peaks, properties
 
 
-def data_names(instr_is_opx: bool) -> str:
+def data_names(instr_is_opx: bool) -> Tuple[str, str]:
+    """Returns names that data for frequency and response are saved under for OPX and VNA
+    :param instr_is_opx: Boolean indicating whether the data is from OPX or VNA
+    :return: tuple of the appropriate data names for the measurement"""
     if instr_is_opx: return 'ssb_frequency', 'signal'
     else: return 'frequency', 'trace'
 
@@ -56,10 +72,8 @@ def read_data(fp: str, instr_is_opx: bool, lo_freqs: list=None) -> Tuple[np.ndar
     frequency, magnitude, phase to be a one-dimensional arrays
     
     :param fp: the filepath where data is stored
-    param instr_is_opx: boolean indicating whether data is from vna or opx
-    
-    :return: tuple of frequency, magnitude, unwrapped phase
-    """
+    :param instr_is_opx: boolean indicating whether data is from vna or opx
+    :return: tuple of frequency, magnitude, unwrapped phase"""
     logger.debug('Reading data for filepath: ', fp)
     frequency_name, response_name = data_names(instr_is_opx)
     
@@ -68,20 +82,20 @@ def read_data(fp: str, instr_is_opx: bool, lo_freqs: list=None) -> Tuple[np.ndar
     response = data.data_vals(response_name)
     
     if instr_is_opx:
-        freqs=np.zeros((len(response), 350))
+        freqs=np.zeros((len(response), (IF_RANGE-BUFFER)/STEP))
         for i, f in enumerate(frequency):
             freqs[i] = np.array(f).mean(axis=0)
             freqs[i] += lo_freqs[i]
         frequency = freqs.flatten()
 
         mag = np.abs(response)
-        magnitude = np.zeros((len(response), 350))
+        magnitude = np.zeros((len(response), (IF_RANGE-BUFFER)/STEP))
         for i, m in enumerate(mag):
             magnitude[i] = m.mean(axis=0)
         magnitude = magnitude.flatten()
 
         ph = np.arctan(np.imag(response)/np.real(response))
-        phase = np.zeros((len(response), 350))
+        phase = np.zeros((len(response), (IF_RANGE-BUFFER)/STEP))
         for i, p in enumerate(ph):
             phase[i] = p.mean(axis=0)
         phase = phase.flatten()
@@ -118,20 +132,16 @@ def find_freqs(lower_freq: int, upper_freq: int, num_resonators: int, instr_is_o
     :param num_resonators: number of resonators to identify
     :param instr_is_opx: boolean is True when data comes from OPX, False when data from VNA
     :param msmt_name: name of experiment for data filename
-    
     :return: list of frequencies where resonators were identified"""
-
     freqs_list=[]
     stdev_cutoff=2.5
     qubit = params.active.qubit()
 
     if instr_is_opx:
-        buffer = 50e6
-        lo_freqs = list(range(int(lower_freq-buffer), int(upper_freq), int(350e6)))
-        step = 1e6
+        lo_freqs = list(range(int(lower_freq-BUFFER), int(upper_freq), int(IF_RANGE-BUFFER)))
 
         lo_sweep = sweep_parameter(params.qubit.readout.LO, lo_freqs, recalibrate)
-        if_sweep =  pulsed_resonator_spec(50e6, 400e6, step, num_reps=200)
+        if_sweep =  pulsed_resonator_spec(BUFFER, IF_RANGE, STEP, num_reps=200)
         sweep = lo_sweep @ if_sweep
         data_loc, _ = run_measurement(sweep=sweep, name=msmt_name)
 
@@ -144,7 +154,8 @@ def find_freqs(lower_freq: int, upper_freq: int, num_resonators: int, instr_is_o
         sweep = once(vna_measurements.current_vna_trace)
         data_loc, _ = run_measurement(sweep=sweep, name=msmt_name)
 
-        freqs, magnitude, phase = read_data(data_loc.joinpath("data.ddh5"), instr_is_opx) 
+        freqs, magnitude, phase = read_data(data_loc.joinpath("data.ddh5"), instr_is_opx)
+
     spline = CubicSpline(freqs, phase)
     spline = spline(freqs, 2)
 
@@ -190,10 +201,10 @@ def find_freqs(lower_freq: int, upper_freq: int, num_resonators: int, instr_is_o
         step=1e6
         
         if instr_is_opx:
-            params.qubit.readout.LO(lower_freq-50e6)
+            params.qubit.readout.LO(lower_freq-BUFFER)
             setup_qubit_measurement_defaults(repetition_delay=10_000)
 
-            sweep = pulsed_resonator_spec(50e6, 50e6+span, step, num_reps=200)
+            sweep = pulsed_resonator_spec(BUFFER, BUFFER+span, STEP, num_reps=200)
             data_loc, _ = run_measurement(sweep=sweep, name=msmt_name)
         else:
             vna.center_freq = (upper_freq+lower_freq)/2
