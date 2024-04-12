@@ -5,9 +5,14 @@ __copyright__   = "Copyright 2024, University of Illinois Urbana-Champaign"
 
 from itertools import chain
 from enum import Enum
+import scipy
 from scipy.signal import *
 import numpy as np
 import matplotlib.pyplot as plt
+import pandas as pd
+import hvplot.pandas
+pd.options.plotting.backend = 'holoviews'
+import panel as pn
 
 # types of supported pulses
 PULSE_TYPES = ['gaussian', 'constant', 'empty']
@@ -53,10 +58,17 @@ class Pulse:
         if len(self.inphase) != len(self.quadrature):
             raise WaveformException('In-phase and quadrature are of different lengths')
         
-        plt.plot(self.t, self.inphase, label = 'in-phase component')
-        plt.plot(self.t, self.quadrature, label = 'quadrature component')
-        plt.legend()
-        plt.show()
+        columns = ['time', 'inphase', 'quadrature']
+        data = np.array([[self.t[i], self.inphase[i], self.quadrature[i]] for i in range(len(self.t))])
+
+        df = pd.DataFrame(data=data, columns = columns)
+
+
+        testPlot = df.hvplot(x='time', y=['inphase', 'quadrature'])
+        pane = pn.panel(testPlot)
+
+        server = pane.show()
+        server.stop()
 
     def __add__(self, other):
         """
@@ -78,14 +90,33 @@ class Pulse:
             raise WaveformException('Superimposed pulses must be defined over the same time span')
         
 
-        pulse = Pulse(frequency=0, length=self.length, amp=self.amp + other.amp)
+        pulse = Pulse(frequency=self.frequency + other.frequency, length=self.length, amp=self.amp + other.amp)
         pulse.inphase = self.inphase + other.inphase
         pulse.quadrature = self.quadrature + other.quadrature
         pulse.t = self.t
 
         return pulse
+    
+    def __mul__(self, c):
+        """
+        Function to multiply amplitude of pulses. 
+        
+        :param c: Factor amplitude is multiplied by
+        :return: Original pulse with scaled amplitude
+        """
+        if not (isinstance(c, float) or isinstance(c, int)):
+            raise WaveformException(f'* may not be used between Pulse and object of type {type(c)}')
 
+        pulse = Pulse(frequency=self.frequency, length=self.length, amp= c*self.amp)
+        pulse.inphase = c*self.inphase
+        pulse.quadrature = c*self.quadrature
+        pulse.t = self.t
+        return pulse
 
+    def __rmul__(self, c):
+        
+        return self*c
+    
 class EmptyPulse(Pulse):
     """
     An empty pulse which may be used as a buffer between others
@@ -239,8 +270,10 @@ if __name__ == '__main__':
 
     e = gen.empty_pulse(2)
     g = gen.gaussian_pulse(frequency=1, length=6, amp=2)
-    w1 = gen.concat(e, g, e)
-    w2 = gen.constant_pulse(frequency=20, length=10, amp=0.1, samples = 3000)
-    w3 = w1+w2
+    w1 = gen.concat(e, 5*g, e, e, e, e, e, 2*g, g, 0.5*g, 3*g, 88*e)
+    w2 = gen.constant_pulse(frequency=20, length=20, amp=0.1, samples = 12000)
+    w3 = w1 + w2
     w3.plot()
+
+    
     
