@@ -74,7 +74,7 @@ class Pulse:
         ):
             raise WaveformException('Pulses with different numbers of sample points may not be superimposed')
         
-        if not (self.t == other.t).all:
+        if not self.t[-1]==other.t[-1]:
             raise WaveformException('Superimposed pulses must be defined over the same time span')
         
 
