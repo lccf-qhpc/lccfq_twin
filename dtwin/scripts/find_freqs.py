@@ -11,15 +11,16 @@ spline is recalculated for these measurements. The resulting largest variations 
 spline are taken to be the resonant frequency for each zoomed in sweep.
 
 Assumptions:
- *There will be an instance of the parameter manager called params, passed in from my_experiment_setup
+ *There will be an instance of the parameter manager called params, instantiated in my_experiment_setup
  *Parameter manager assumed to have, at minimum, parameters `params.qubit.readout.LO` (GHz),
 `params.qubit.readout.IF` (MHz), and `params.active_qubit`
  *If data is from OPX, names of fields assumed to be ssb_frequency and signal
  *If data is from VNA, names of fields assumed to be frequency and trace. Both of these
  conventions are set in the `data_names` function.
- *There is a reference to a VNA, which should be active in the instrument server
+ *There is a reference to a VNA, which should be active in the instrument server if measurements are from VNA
+ *Assumes that the mixers are calibrated if measurements are from OPX
 """
-
+# TODO: update calibrate_mixer to work more reliably
 
 import logging
 from typing import Tuple, List, Dict, Union
@@ -29,11 +30,12 @@ from scipy.signal import find_peaks
 from scipy.interpolate import CubicSpline
 from labcore.measurement.sweep import sweep_parameter, once
 from labcore.data.datadict_storage import datadict_from_hdf5
-from labcore.setup_measurements import run_measurement, param_from_name
-from my_experiment_setup import setup_single_qubit_measurement_defaults, params
+from labcore.setup_measurements import run_measurement, param_from_name, options
+from labcore.instruments.instruments.opx.mixer import MixerConfig, calibrate_mixer
 from qcui_measurement.opx.single_transmon import pulsed_resonator_spec
 
 logger = logging.getLogger(__name__)
+params = options.parameters
 
 try:
     from my_experiment_setup import vna_measurement_defaults, vna_measurements
@@ -49,6 +51,7 @@ IF_RANGE = 400e6
 STEP = 1e6
 # maximum width of responses you could see from one resonator
 SPAN = 20e6
+
 
 def get_peaks(data: np.ndarray, prominence: float=0, width: float=0) -> Tuple[List[int], Dict[str, float]]:
     """Finds peaks of given array according to scipy find_peaks method
@@ -119,13 +122,7 @@ def read_data(fp: str, instr_is_opx: bool, lo_freqs: list=None) -> Tuple[np.ndar
     return frequency, magnitude, phase
 
 
-
-def recalibrate():
-    """Recalibrates mixers on Octave for OPX"""
-    setup_single_qubit_measurement_defaults(repetition_delay=10_000)
-
-
-def find_freqs(lower_freq: int, upper_freq: int, num_resonators: int, instr_is_opx: bool, msmt_name: str, nreps: int=200) -> List[int]:
+def find_freqs(lower_freq: int, upper_freq: int, num_resonators: int, instr_is_opx: bool, msmt_name: str, nreps: int=200, plot: bool=False) -> List[int]:
     """Function to find resonator frequencies. Wide sweep measurement is automatically queued, then based
     on largest fluctuations in unwrapped phase, performs narrower measurements around candidate frequencies.
     
@@ -143,7 +140,7 @@ def find_freqs(lower_freq: int, upper_freq: int, num_resonators: int, instr_is_o
     if instr_is_opx:
         lo_freqs = list(range(int(lower_freq-BUFFER), int(upper_freq), int(IF_RANGE-BUFFER)))
 
-        lo_sweep = sweep_parameter(param_from_name(f'{qubit}.readout.LO'), lo_freqs, recalibrate)
+        lo_sweep = sweep_parameter(param_from_name(f'params.{qubit}.readout.LO'), lo_freqs)
         if_sweep =  pulsed_resonator_spec(start=BUFFER, stop=IF_RANGE, step=STEP, n_reps=nreps)
         sweep = lo_sweep @ if_sweep
         data_loc, _ = run_measurement(sweep=sweep, name=msmt_name)
@@ -187,13 +184,6 @@ def find_freqs(lower_freq: int, upper_freq: int, num_resonators: int, instr_is_o
 
     if len(candidate_inds)==0: # handling if there are no candidate peaks found
         logger.info('No resonator frequencies found')
-        f, (ax1, ax2) = plt.subplots(2, 1, sharey=False, figsize=(12, 6))
-        ax1.plot(freqs, magnitude)
-        ax1.set_ylabel('Magnitude of signal')
-        ax2.plot(freqs, phase)
-        ax2.set_xlabel('Frequency')
-        ax2.set_ylabel('Phase of signal (rad)')
-        # plt.show()
         return candidate_inds
 
     for f in freqs[candidate_inds]:
@@ -203,7 +193,8 @@ def find_freqs(lower_freq: int, upper_freq: int, num_resonators: int, instr_is_o
         
         if instr_is_opx:
             params.qubit.readout.LO(lower_freq-BUFFER)
-            setup_single_qubit_measurement_defaults(repetition_delay=10_000)
+            # TODO: update this method to work more reliably
+            # calibrate_mixer(MixerConfig) 
 
             sweep = pulsed_resonator_spec(start=BUFFER, stop=BUFFER+SPAN, step=STEP, num_reps=nreps)
             data_loc, _ = run_measurement(sweep=sweep, name=msmt_name)
@@ -222,24 +213,20 @@ def find_freqs(lower_freq: int, upper_freq: int, num_resonators: int, instr_is_o
         max_ind = np.argmax(prominences)
 
         freqs_list.append(freqs[peaks[max_ind]]) # finding the frequencies and widths corresponding to resonator
-        
-        # plt.plot(freqs, magnitude)
-        # plt.axvline(freqs[peaks[max_ind]], color='red')
-        # plt.show()
-    
-    # plt.figure(figsize=(10, 6))
-    # plt.plot(wide_freqs, wide_magnitude, color='blue')
-    # plt.xlabel('Frequency (Hz)')
-    # plt.ylabel('Magnitude response')
-    # for f in freqs_list:
-    #     plt.axvline(f, color='red')
-    # plt.show()
+
+    if plot:
+        plt.figure(figsize=(10, 6))
+        plt.plot(wide_freqs, wide_magnitude, color='blue')
+        plt.xlabel('Frequency (Hz)')
+        plt.ylabel('Magnitude response')
+        for f in freqs_list:
+            plt.axvline(f, color='red')
+        plt.show()
 
     return np.unique(freqs_list)
 
 
 if __name__ == "__main__":
-
     f = find_freqs(lower_freq=3.2e9, upper_freq=3.7e9, num_steps=200, num_resonators=3, msmt_name='test', instr_is_opx=True)
     logger.info('identified frequencies: ')
 
