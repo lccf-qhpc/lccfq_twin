@@ -234,5 +234,3 @@ def find_freqs(lower_freq: int, upper_freq: int, num_resonators: int, instr_is_o
 if __name__ == "__main__":
     f = find_freqs(lower_freq=3.2e9, upper_freq=3.7e9, num_steps=200, num_resonators=3, msmt_name='test', instr_is_opx=True)
     logger.info('identified frequencies: ')
-
-    
