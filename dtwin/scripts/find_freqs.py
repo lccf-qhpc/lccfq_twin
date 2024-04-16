@@ -29,8 +29,8 @@ from scipy.signal import find_peaks
 from scipy.interpolate import CubicSpline
 from labcore.measurement.sweep import sweep_parameter, once
 from labcore.data.datadict_storage import datadict_from_hdf5
-from labcore.setup_measurements import run_measurement
-from my_experiment_setup import setup_qubit_measurement_defaults, params
+from labcore.setup_measurements import run_measurement, param_from_name
+from my_experiment_setup import setup_single_qubit_measurement_defaults, params
 from qcui_measurement.opx.single_transmon import pulsed_resonator_spec
 
 logger = logging.getLogger(__name__)
@@ -50,7 +50,7 @@ STEP = 1e6
 # maximum width of responses you could see from one resonator
 SPAN = 20e6
 
-def find_peaks(data: np.ndarray, prominence: float=0, width: float=0) -> Tuple[List[int], Dict[str, float]]:
+def get_peaks(data: np.ndarray, prominence: float=0, width: float=0) -> Tuple[List[int], Dict[str, float]]:
     """Finds peaks of given array according to scipy find_peaks method
     
     :param data: array of data to find peaks of
@@ -84,35 +84,34 @@ def read_data(fp: str, instr_is_opx: bool, lo_freqs: list=None) -> Tuple[np.ndar
     response = data.data_vals(response_name)
     
     if instr_is_opx:
-        freqs=np.zeros((len(response), (IF_RANGE-BUFFER)/STEP))
+        freqs=np.zeros((len(response), int((IF_RANGE-BUFFER)/STEP)))
         for i, f in enumerate(frequency):
             freqs[i] = np.array(f).mean(axis=0)
             freqs[i] += lo_freqs[i]
         frequency = freqs.flatten()
 
         mag = np.abs(response)
-        magnitude = np.zeros((len(response), (IF_RANGE-BUFFER)/STEP))
+        magnitude = np.zeros((len(response), int((IF_RANGE-BUFFER)/STEP)))
         for i, m in enumerate(mag):
             magnitude[i] = m.mean(axis=0)
         magnitude = magnitude.flatten()
 
-        ph = np.arctan(np.imag(response)/np.real(response))
-        phase = np.zeros((len(response), (IF_RANGE-BUFFER)/STEP))
+        ph = np.arctan2(np.imag(response), np.real(response))
+        phase = np.zeros((len(response), int((IF_RANGE-BUFFER)/STEP)))
         for i, p in enumerate(ph):
             phase[i] = p.mean(axis=0)
         phase = phase.flatten()
 
-        for p in phase:
-            for i in range(len(p)-1):
-                if (p[i+1]-p[i])<0.1:
-                    p[i+1:]+=np.pi
+        for i in range(len(phase)-1):
+            if (phase[i+1]-phase[i])<0.1:
+                phase[i+1:]+=np.pi
         
     else:
         logger.info('got VNA trace')
         magnitude = [np.abs(x) for x in response]
         magnitude=np.array([x-np.mean(magnitude) for x in magnitude])
         
-        phase=np.array([np.arctan( np.imag(x)/np.real(x) ) for x in response])
+        phase=np.array([np.arctan2( np.imag(x), np.real(x) ) for x in response])
         for i in range(len(phase)-1):
             if phase[i+1]-phase[i]<0.1:
                 phase[i+1:]+=2*np.pi
@@ -123,10 +122,10 @@ def read_data(fp: str, instr_is_opx: bool, lo_freqs: list=None) -> Tuple[np.ndar
 
 def recalibrate():
     """Recalibrates mixers on Octave for OPX"""
-    setup_qubit_measurement_defaults(repetition_delay=10_000)
+    setup_single_qubit_measurement_defaults(repetition_delay=10_000)
 
 
-def find_freqs(lower_freq: int, upper_freq: int, num_resonators: int, instr_is_opx: bool, msmt_name: str) -> List[int]:
+def find_freqs(lower_freq: int, upper_freq: int, num_resonators: int, instr_is_opx: bool, msmt_name: str, nreps: int=200) -> List[int]:
     """Function to find resonator frequencies. Wide sweep measurement is automatically queued, then based
     on largest fluctuations in unwrapped phase, performs narrower measurements around candidate frequencies.
     
@@ -135,6 +134,7 @@ def find_freqs(lower_freq: int, upper_freq: int, num_resonators: int, instr_is_o
     :param num_resonators: number of resonators to identify
     :param instr_is_opx: boolean is True when data comes from OPX, False when data from VNA
     :param msmt_name: name of experiment for data filename
+    :param nreps: number of repetitions for measurements
     :return: list of frequencies where resonators were identified"""
     freqs_list=[]
     stdev_cutoff=2.5
@@ -143,8 +143,8 @@ def find_freqs(lower_freq: int, upper_freq: int, num_resonators: int, instr_is_o
     if instr_is_opx:
         lo_freqs = list(range(int(lower_freq-BUFFER), int(upper_freq), int(IF_RANGE-BUFFER)))
 
-        lo_sweep = sweep_parameter(params.qubit.readout.LO, lo_freqs, recalibrate)
-        if_sweep =  pulsed_resonator_spec(BUFFER, IF_RANGE, STEP, num_reps=200)
+        lo_sweep = sweep_parameter(param_from_name(f'{qubit}.readout.LO'), lo_freqs, recalibrate)
+        if_sweep =  pulsed_resonator_spec(start=BUFFER, stop=IF_RANGE, step=STEP, n_reps=nreps)
         sweep = lo_sweep @ if_sweep
         data_loc, _ = run_measurement(sweep=sweep, name=msmt_name)
 
@@ -162,7 +162,7 @@ def find_freqs(lower_freq: int, upper_freq: int, num_resonators: int, instr_is_o
     spline = CubicSpline(freqs, phase)
     spline = spline(freqs, 2)
 
-    peaks, properties = find_peaks(spline)
+    peaks, properties = get_peaks(spline)
     devs_from_mean = [(s-np.mean(spline))/np.std(spline) for s in spline]
 
     duplicates = True # handling if there are multiple data points that are all on the same peak
@@ -203,9 +203,9 @@ def find_freqs(lower_freq: int, upper_freq: int, num_resonators: int, instr_is_o
         
         if instr_is_opx:
             params.qubit.readout.LO(lower_freq-BUFFER)
-            setup_qubit_measurement_defaults(repetition_delay=10_000)
+            setup_single_qubit_measurement_defaults(repetition_delay=10_000)
 
-            sweep = pulsed_resonator_spec(BUFFER, BUFFER+SPAN, STEP, num_reps=200)
+            sweep = pulsed_resonator_spec(start=BUFFER, stop=BUFFER+SPAN, step=STEP, num_reps=nreps)
             data_loc, _ = run_measurement(sweep=sweep, name=msmt_name)
         else:
             vna.center_freq = (upper_freq+lower_freq)/2
@@ -217,7 +217,7 @@ def find_freqs(lower_freq: int, upper_freq: int, num_resonators: int, instr_is_o
         freqs, magnitude, phase = read_data(data_loc.joinpath("data.ddh5"), instr_is_opx)
         
         ud = [-m for m in magnitude] # inverting magnitude to find valleys, then extracting properties
-        peaks, properties = find_peaks(ud)
+        peaks, properties = get_peaks(ud)
         prominences = properties['prominences']
         max_ind = np.argmax(prominences)
 
