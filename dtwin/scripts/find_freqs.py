@@ -138,9 +138,9 @@ def find_freqs(lower_freq: int, upper_freq: int, num_resonators: int, instr_is_o
     qubit = params.active.qubit()
 
     # TODO: determine if removing LO sweep is necessary
-    # if upper_freq-lower_freq > 400e6:
-    #     logger.debug('Frequency range too large for single sweep')
-    #     raise Exception('Frequency range too large for single sweep. To avoid recalibrating mixers, use smaller range.')
+    if upper_freq-lower_freq > 400e6:
+        logger.debug('Frequency range too large for single sweep')
+        raise Exception('Frequency range too large for single sweep. To avoid recalibrating mixers, use smaller range.')
 
     if instr_is_opx:
         lo_freqs = list(range(int(lower_freq-BUFFER), int(upper_freq), int(IF_RANGE-BUFFER)))
