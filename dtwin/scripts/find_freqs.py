@@ -4,7 +4,7 @@ find_freqs.py: routine to find resonant frequencies in dispersive readout
 Function assumes an active parameter manager. A wide sweep is performed
 over bounds passed to the function. The data is processed and interpolating spline of unwrapped
 phase is computed. The second derivative of the spline shows the largest deviations.
-The largest n (n number of resonators) deviations from the mean in the spline which
+The largest n (number of resonators) deviations from the mean in the spline which
 are also greater than some standard dev. cutoff are taken as candidate frequencies.
 Narrower sweeps are then performed over ~20MHz around the candidate frequencies and
 spline is recalculated for these measurements. The resulting largest variations in
@@ -137,11 +137,16 @@ def find_freqs(lower_freq: int, upper_freq: int, num_resonators: int, instr_is_o
     stdev_cutoff=2.5
     qubit = params.active.qubit()
 
+    # TODO: determine if removing LO sweep is necessary
+    # if upper_freq-lower_freq > 400e6:
+    #     logger.debug('Frequency range too large for single sweep')
+    #     raise Exception('Frequency range too large for single sweep. To avoid recalibrating mixers, use smaller range.')
+
     if instr_is_opx:
         lo_freqs = list(range(int(lower_freq-BUFFER), int(upper_freq), int(IF_RANGE-BUFFER)))
-
         lo_sweep = sweep_parameter(param_from_name(f'params.{qubit}.readout.LO'), lo_freqs)
         if_sweep =  pulsed_resonator_spec(start=BUFFER, stop=IF_RANGE, step=STEP, n_reps=nreps)
+
         sweep = lo_sweep @ if_sweep
         data_loc, _ = run_measurement(sweep=sweep, name=msmt_name)
 
@@ -192,7 +197,7 @@ def find_freqs(lower_freq: int, upper_freq: int, num_resonators: int, instr_is_o
         upper_freq = f+SPAN
         
         if instr_is_opx:
-            params.qubit.readout.LO(lower_freq-BUFFER)
+            param_from_name(f'params.{qubit}.readout.LO')(lower_freq-BUFFER)
             # TODO: update this method to work more reliably
             # calibrate_mixer(MixerConfig) 
 
