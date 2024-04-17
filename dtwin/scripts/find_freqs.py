@@ -38,7 +38,7 @@ logger = logging.getLogger(__name__)
 params = options.parameters
 
 try:
-    from my_experiment_setup import vna_measurement_defaults, vna_measurements
+    from my_experiment_setup import vna_measurement_defaults, vna_measurements # FIXME: remove import from my_experiment_setup
     # FIXME: when VNA added to measurement, change to: from qcui_measurement.vna import *
 except ImportError:
     logger.debug('No VNA methods in my_experiment_setup')
@@ -87,42 +87,51 @@ def read_data(fp: str, instr_is_opx: bool, lo_freqs: list=None) -> Tuple[np.ndar
     response = data.data_vals(response_name)
     
     if instr_is_opx:
-        freqs=np.zeros((len(response), int((IF_RANGE-BUFFER)/STEP)))
+        freqs=np.zeros((len(response), int((IF_RANGE - BUFFER) / STEP)))
         for i, f in enumerate(frequency):
             freqs[i] = np.array(f).mean(axis=0)
             freqs[i] += lo_freqs[i]
         frequency = freqs.flatten()
 
         mag = np.abs(response)
-        magnitude = np.zeros((len(response), int((IF_RANGE-BUFFER)/STEP)))
+        magnitude = np.zeros((len(response), int((IF_RANGE - BUFFER) / STEP)))
         for i, m in enumerate(mag):
             magnitude[i] = m.mean(axis=0)
         magnitude = magnitude.flatten()
 
         ph = np.arctan2(np.imag(response), np.real(response))
-        phase = np.zeros((len(response), int((IF_RANGE-BUFFER)/STEP)))
+        phase = np.zeros((len(response), int((IF_RANGE - BUFFER) / STEP)))
         for i, p in enumerate(ph):
             phase[i] = p.mean(axis=0)
         phase = phase.flatten()
 
-        for i in range(len(phase)-1):
-            if (phase[i+1]-phase[i])<0.1:
-                phase[i+1:]+=np.pi
+        for i in range(len(phase) - 1):
+            if (phase[i+1] - phase[i]) < 0.1:
+                phase[i+1:] += np.pi
         
     else:
         logger.info('got VNA trace')
         magnitude = [np.abs(x) for x in response]
-        magnitude=np.array([x-np.mean(magnitude) for x in magnitude])
+        magnitude=np.array([x - np.mean(magnitude) for x in magnitude])
         
         phase=np.array([np.arctan2( np.imag(x), np.real(x) ) for x in response])
-        for i in range(len(phase)-1):
-            if phase[i+1]-phase[i]<0.1:
-                phase[i+1:]+=2*np.pi
+        for i in range(len(phase) - 1):
+            if phase[i+1] - phase[i] < 0.1:
+                phase[i+1:] += 2 * np.pi
 
     return frequency, magnitude, phase
 
 
-def find_freqs(lower_freq: int, upper_freq: int, num_resonators: int, instr_is_opx: bool, msmt_name: str, nreps: int=200, plot: bool=False) -> List[int]:
+def find_freqs(
+        lower_freq: int,
+        upper_freq: int, 
+        num_resonators: int, 
+        instr_is_opx: bool, 
+        msmt_name: str, 
+        nreps: int=200, 
+        stdev_cutoff: float=2.5,
+        plot: bool=False
+        ) -> List[int]:
     """Function to find resonator frequencies. Wide sweep measurement is automatically queued, then based
     on largest fluctuations in unwrapped phase, performs narrower measurements around candidate frequencies.
     
@@ -131,10 +140,11 @@ def find_freqs(lower_freq: int, upper_freq: int, num_resonators: int, instr_is_o
     :param num_resonators: number of resonators to identify
     :param instr_is_opx: boolean is True when data comes from OPX, False when data from VNA
     :param msmt_name: name of experiment for data filename
-    :param nreps: number of repetitions for measurements
+    :param nreps: number of repetitions for OPX measurements
+    :param stdev_cutoff: standard deviation cutoff for spline of phase data
+    :param plot: boolean indicating whether to plot the data
     :return: list of frequencies where resonators were identified"""
-    freqs_list=[]
-    stdev_cutoff=2.5
+    freqs_list = []
     qubit = params.active.qubit()
 
     # TODO: determine if removing LO sweep is necessary
@@ -165,47 +175,47 @@ def find_freqs(lower_freq: int, upper_freq: int, num_resonators: int, instr_is_o
     spline = spline(freqs, 2)
 
     peaks, properties = get_peaks(spline)
-    devs_from_mean = [(s-np.mean(spline))/np.std(spline) for s in spline]
+    devs_from_mean = [(s - np.mean(spline)) / np.std(spline) for s in spline]
 
     duplicates = True # handling if there are multiple data points that are all on the same peak
     while duplicates: 
         duplicates_resolved = True
         argp = np.sort(np.argpartition(spline, -num_resonators)[-num_resonators:])
         
-        for i in range(len(argp)-1):
-            for j in range(i+1, len(argp)):
-                if np.abs(freqs[argp[i]]-freqs[argp[j]]) < SPAN:
+        for i in range(len(argp) - 1):
+            for j in range(i + 1, len(argp)):
+                if np.abs(freqs[argp[i]] - freqs[argp[j]]) < SPAN:
                     duplicates_resolved = False
 
-                    if spline[argp[i]] >= spline[argp[j]]: spline[argp[j]]=0; logger.debug('deleted extra ind at', argp[j])
+                    if spline[argp[i]] >= spline[argp[j]]: spline[argp[j]] = 0; logger.debug('deleted extra ind at', argp[j])
                     else: spline[argp[i]] = 0; logger.debug('deleted extra ind at', argp[i])
                     break
                     
         if duplicates_resolved: duplicates = False
     
-    candidate_inds = [p for p, d in zip(argp, devs_from_mean) if d>=stdev_cutoff]
+    candidate_inds = [p for p, d in zip(argp, devs_from_mean) if d >= stdev_cutoff]
     logger.debug('CANDIDATE INDS: ', candidate_inds)
     logger.debug('CANDIDATE FREQUENCIES: ', freqs[candidate_inds])
 
-    if len(candidate_inds)==0: # handling if there are no candidate peaks found
+    if len(candidate_inds) == 0: # handling if there are no candidate peaks found
         logger.info('No resonator frequencies found')
         return candidate_inds
 
     for f in freqs[candidate_inds]:
         logger.debug('GOING INTO LOOP AROUND FREQUENCY ', f)
-        lower_freq = f-SPAN
-        upper_freq = f+SPAN
+        lower_freq = f - SPAN
+        upper_freq = f + SPAN
         
         if instr_is_opx:
-            param_from_name(f'params.{qubit}.readout.LO')(lower_freq-BUFFER)
+            param_from_name(f'params.{qubit}.readout.LO')(lower_freq - BUFFER)
             # TODO: update this method to work more reliably
             # calibrate_mixer(MixerConfig) 
 
             sweep = pulsed_resonator_spec(start=BUFFER, stop=BUFFER+SPAN, step=STEP, num_reps=nreps)
             data_loc, _ = run_measurement(sweep=sweep, name=msmt_name)
         else:
-            vna.center_freq = (upper_freq+lower_freq)/2
-            vna.span = (upper_freq-lower_freq)/2
+            vna.center_freq = (upper_freq+lower_freq) / 2
+            vna.span = (upper_freq-lower_freq) / 2
             vna_measurement_defaults(fc=(upper_freq+lower_freq)/2, fs=(upper_freq-lower_freq)/2, pwr=0, avg=20, pts=1001, bw=1000)
             sweep = once(vna_measurements.current_vna_trace)
             data_loc, _ = run_measurement(sweep=sweep, name=msmt_name)    
@@ -234,4 +244,3 @@ def find_freqs(lower_freq: int, upper_freq: int, num_resonators: int, instr_is_o
 if __name__ == "__main__":
     f = find_freqs(lower_freq=3.2e9, upper_freq=3.7e9, num_steps=200, num_resonators=3, msmt_name='test', instr_is_opx=True)
     logger.info('identified frequencies: ')
-    
