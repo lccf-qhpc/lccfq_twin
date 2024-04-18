@@ -155,7 +155,7 @@ def find_freqs(
     if instr_is_opx:
         lo_freqs = list(range(int(lower_freq-BUFFER), int(upper_freq), int(IF_RANGE-BUFFER)))
         lo_sweep = sweep_parameter(param_from_name(f'params.{qubit}.readout.LO'), lo_freqs)
-        if_sweep =  pulsed_resonator_spec(start=BUFFER, stop=IF_RANGE, step=STEP, n_reps=nreps)
+        if_sweep =  pulsed_resonator_spec(start=BUFFER, stop=IF_RANGE, step=STEP, n_reps=nreps, batchsize=nreps)
 
         sweep = lo_sweep @ if_sweep
         data_loc, _ = run_measurement(sweep=sweep, name=msmt_name)
@@ -211,7 +211,7 @@ def find_freqs(
             # TODO: update this method to work more reliably
             # calibrate_mixer(MixerConfig) 
 
-            sweep = pulsed_resonator_spec(start=BUFFER, stop=BUFFER+SPAN, step=STEP, num_reps=nreps)
+            sweep = pulsed_resonator_spec(start=BUFFER, stop=BUFFER+SPAN, step=STEP, num_reps=nreps, batchsize=nreps)
             data_loc, _ = run_measurement(sweep=sweep, name=msmt_name)
         else:
             vna.center_freq = (upper_freq+lower_freq) / 2
