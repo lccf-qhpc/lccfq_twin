@@ -38,11 +38,11 @@ from qcui_measurement.vna import vna
 logger = logging.getLogger(__name__)
 params = options.parameters
 
-try:
-    from my_experiment_setup import vna_measurement_defaults, vna_measurements # FIXME: remove import from my_experiment_setup
-    # FIXME: when VNA added to measurement, change to: from qcui_measurement.vna import *
-except ImportError:
-    logger.debug('No VNA methods in my_experiment_setup')
+# TODO: ensure there are no more necessary imports from my_experiment_setup
+# try:
+#     from my_experiment_setup import vna_measurement_defaults, vna_measurements
+# except ImportError:
+#     logger.debug('No VNA methods in my_experiment_setup')
 
 # buffer to prevent measuring over zero in IF
 BUFFER = 50e6
@@ -148,15 +148,22 @@ def find_freqs(
     :param nreps: number of repetitions for OPX measurements
     :param stdev_cutoff: standard deviation cutoff for spline of phase data
     :param plot: boolean indicating whether to plot the data
+    :param pwr: power sent into the fridge
+    :param avg_num: number of repetitions to be averaged for VNA measurements
+    :param num_points: number of points per repetition for VNA measurements
+    :param bandwidth: bandwidth of VNA measurements
     :return: list of frequencies where resonators were identified"""
-    freqs_list = []
 
-    # TODO: determine if removing LO sweep is necessary
+    # Prevent user from passing in frequency range over 400 MHz to avoid mixer recalibration issues.
+    # Functionality for larger frequency ranges will remain in the code.
     if upper_freq-lower_freq > 400e6:
         logger.debug('Frequency range too large for single sweep')
         raise Exception('Frequency range too large for single sweep. To avoid recalibrating mixers, use smaller range.')
+    
+    freqs_list = []
 
     if instr_is_opx:
+        # TODO: is there a power setting for the OPX?
         if upper_freq-lower_freq > 400e6:
             logger.debug('Frequency range too large for single sweep')
             raise Exception('Frequency range too large for single sweep. To avoid recalibrating mixers, use smaller range.')
