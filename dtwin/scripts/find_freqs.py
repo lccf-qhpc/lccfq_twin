@@ -31,17 +31,18 @@ from scipy.interpolate import CubicSpline
 from labcore.measurement.sweep import sweep_parameter, once
 from labcore.data.datadict_storage import datadict_from_hdf5
 from labcore.setup_measurements import run_measurement, param_from_name, options
-from labcore.instruments.instruments.opx.mixer import MixerConfig, calibrate_mixer
+from labcore.instruments.opx.mixer import MixerConfig, calibrate_mixer
 from qcui_measurement.opx.single_transmon import pulsed_resonator_spec
+from qcui_measurement.vna import vna
 
 logger = logging.getLogger(__name__)
 params = options.parameters
 
-try:
-    from my_experiment_setup import vna_measurement_defaults, vna_measurements # FIXME: remove import from my_experiment_setup
-    # FIXME: when VNA added to measurement, change to: from qcui_measurement.vna import *
-except ImportError:
-    logger.debug('No VNA methods in my_experiment_setup')
+# TODO: ensure there are no more necessary imports from my_experiment_setup
+# try:
+#     from my_experiment_setup import vna_measurement_defaults, vna_measurements
+# except ImportError:
+#     logger.debug('No VNA methods in my_experiment_setup')
 
 # buffer to prevent measuring over zero in IF
 BUFFER = 50e6
@@ -106,7 +107,7 @@ def read_data(fp: str, instr_is_opx: bool, lo_freqs: list=None) -> Tuple[np.ndar
         phase = phase.flatten()
 
         for i in range(len(phase) - 1):
-            if (phase[i+1] - phase[i]) < 0.1:
+            if np.abs(phase[i+1] - phase[i]) > 2 * np.pi:
                 phase[i+1:] += np.pi
         
     else:
@@ -116,8 +117,8 @@ def read_data(fp: str, instr_is_opx: bool, lo_freqs: list=None) -> Tuple[np.ndar
         
         phase=np.array([np.arctan2( np.imag(x), np.real(x) ) for x in response])
         for i in range(len(phase) - 1):
-            if phase[i+1] - phase[i] < 0.1:
-                phase[i+1:] += 2 * np.pi
+            if np.abs(phase[i+1] - phase[i]) > 2 * np.pi:
+                phase[i+1:] += np.pi
 
     return frequency, magnitude, phase
 
@@ -130,7 +131,11 @@ def find_freqs(
         msmt_name: str, 
         nreps: int=200, 
         stdev_cutoff: float=2.5,
-        plot: bool=False
+        plot: bool=False,
+        pwr: int=0,
+        avg_num: int=20,
+        num_points: int=1001,
+        bandwidth: int=1000
         ) -> List[int]:
     """Function to find resonator frequencies. Wide sweep measurement is automatically queued, then based
     on largest fluctuations in unwrapped phase, performs narrower measurements around candidate frequencies.
@@ -143,16 +148,26 @@ def find_freqs(
     :param nreps: number of repetitions for OPX measurements
     :param stdev_cutoff: standard deviation cutoff for spline of phase data
     :param plot: boolean indicating whether to plot the data
+    :param pwr: power sent into the fridge
+    :param avg_num: number of repetitions to be averaged for VNA measurements
+    :param num_points: number of points per repetition for VNA measurements
+    :param bandwidth: bandwidth of VNA measurements
     :return: list of frequencies where resonators were identified"""
-    freqs_list = []
-    qubit = params.active.qubit()
 
-    # TODO: determine if removing LO sweep is necessary
+    # Prevent user from passing in frequency range over 400 MHz to avoid mixer recalibration issues.
+    # Functionality for larger frequency ranges will remain in the code.
     if upper_freq-lower_freq > 400e6:
         logger.debug('Frequency range too large for single sweep')
         raise Exception('Frequency range too large for single sweep. To avoid recalibrating mixers, use smaller range.')
+    
+    freqs_list = []
 
     if instr_is_opx:
+        # TODO: is there a power setting for the OPX?
+        if upper_freq-lower_freq > 400e6:
+            logger.debug('Frequency range too large for single sweep')
+            raise Exception('Frequency range too large for single sweep. To avoid recalibrating mixers, use smaller range.')
+        qubit = params.active.qubit()
         lo_freqs = list(range(int(lower_freq-BUFFER), int(upper_freq), int(IF_RANGE-BUFFER)))
         lo_sweep = sweep_parameter(param_from_name(f'params.{qubit}.readout.LO'), lo_freqs)
         if_sweep =  pulsed_resonator_spec(start=BUFFER, stop=IF_RANGE, step=STEP, n_reps=nreps, batchsize=nreps)
@@ -163,9 +178,14 @@ def find_freqs(
         freqs, magnitude, phase = read_data(data_loc.joinpath("data.ddh5"), instr_is_opx, lo_freqs)
     else:
         lo_freqs = None
-        vna.center_freq = (upper_freq+lower_freq)/2
-        vna.span = (upper_freq-lower_freq)/2
-        vna_measurement_defaults(fc=(upper_freq+lower_freq)/2, fs=(upper_freq-lower_freq)/2, pwr=0, avg=20, pts=1001, bw=1000)
+        vna.fcenter((upper_freq+lower_freq)/2)
+        vna.fspan((upper_freq-lower_freq)/2)
+        vna.power(pwr)
+        vna.avg_num(avg_num)
+        vna.num_points(num_points)
+        vna.ifbw(bandwidth)
+        # TODO: ensure that vna measurement code is updated
+        # vna_measurement_defaults(fc=(upper_freq+lower_freq)/2, fs=(upper_freq-lower_freq)/2, pwr=pwr, avg=avg, pts=1001, bw=1000)
         sweep = once(vna_measurements.current_vna_trace)
         data_loc, _ = run_measurement(sweep=sweep, name=msmt_name)
 
@@ -173,6 +193,7 @@ def find_freqs(
 
     spline = CubicSpline(freqs, phase)
     spline = spline(freqs, 2)
+    spline = np.abs(spline-np.mean(spline))
 
     peaks, properties = get_peaks(spline)
     devs_from_mean = [(s - np.mean(spline)) / np.std(spline) for s in spline]
@@ -181,28 +202,38 @@ def find_freqs(
     while duplicates: 
         duplicates_resolved = True
         argp = np.sort(np.argpartition(spline, -num_resonators)[-num_resonators:])
+        candidate_devs_from_mean = {i: d for i, d in enumerate(devs_from_mean) if i in argp}
+        # candidate_devs_from_mean = [d for i, d in enumerate(devs_from_mean) if i in argp]
         
         for i in range(len(argp) - 1):
             for j in range(i + 1, len(argp)):
                 if np.abs(freqs[argp[i]] - freqs[argp[j]]) < SPAN:
                     duplicates_resolved = False
 
-                    if spline[argp[i]] >= spline[argp[j]]: spline[argp[j]] = 0; logger.debug('deleted extra ind at', argp[j])
-                    else: spline[argp[i]] = 0; logger.debug('deleted extra ind at', argp[i])
+                    if spline[argp[i]] >= spline[argp[j]]:
+                        spline[argp[j]] = 0
+                        candidate_devs_from_mean[argp[j]] = 0
+                        logger.debug('deleted extra ind at %s', argp[j])
+                    else:
+                        spline[argp[i]] = 0
+                        candidate_devs_from_mean[argp[i]] = 0
+                        logger.debug('deleted extra ind at %s', argp[i])
                     break
                     
         if duplicates_resolved: duplicates = False
     
-    candidate_inds = [p for p, d in zip(argp, devs_from_mean) if d >= stdev_cutoff]
+    candidate_inds = [p for p, d in zip(argp, candidate_devs_from_mean.values()) if d >= stdev_cutoff]
     logger.debug('CANDIDATE INDS: ', candidate_inds)
     logger.debug('CANDIDATE FREQUENCIES: ', freqs[candidate_inds])
 
     if len(candidate_inds) == 0: # handling if there are no candidate peaks found
         logger.info('No resonator frequencies found')
+        if not instr_is_opx:
+            vna.power(-10)
         return candidate_inds
 
     for f in freqs[candidate_inds]:
-        logger.debug('GOING INTO LOOP AROUND FREQUENCY ', f)
+        logger.debug('GOING INTO LOOP AROUND FREQUENCY: %s', f)
         lower_freq = f - SPAN
         upper_freq = f + SPAN
         
@@ -214,11 +245,17 @@ def find_freqs(
             sweep = pulsed_resonator_spec(start=BUFFER, stop=BUFFER+SPAN, step=STEP, num_reps=nreps, batchsize=nreps)
             data_loc, _ = run_measurement(sweep=sweep, name=msmt_name)
         else:
-            vna.center_freq = (upper_freq+lower_freq) / 2
-            vna.span = (upper_freq-lower_freq) / 2
-            vna_measurement_defaults(fc=(upper_freq+lower_freq)/2, fs=(upper_freq-lower_freq)/2, pwr=0, avg=20, pts=1001, bw=1000)
+            vna.fcenter((upper_freq+lower_freq)/2)
+            vna.fspan(SPAN)
+            vna.power(pwr)
+            vna.avg_num(avg_num)
+            vna.num_points(num_points)
+            vna.ifbw(bandwidth)
+            # TODO: ensure that vna measurement code is updated
+            # vna_measurement_defaults(fc=(upper_freq+lower_freq)/2, fs=(upper_freq-lower_freq)/2, pwr=0, avg=20, pts=1001, bw=1000)
             sweep = once(vna_measurements.current_vna_trace)
-            data_loc, _ = run_measurement(sweep=sweep, name=msmt_name)    
+            data_loc, _ = run_measurement(sweep=sweep, name=msmt_name)  
+            vna.power(-10)  
         
         freqs, magnitude, phase = read_data(data_loc.joinpath("data.ddh5"), instr_is_opx)
         
