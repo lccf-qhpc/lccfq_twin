@@ -107,7 +107,7 @@ def read_data(fp: str, instr_is_opx: bool, lo_freqs: list=None) -> Tuple[np.ndar
         phase = phase.flatten()
 
         for i in range(len(phase) - 1):
-            if (phase[i+1] - phase[i]) < 0.1:
+            if np.abs(phase[i+1] - phase[i]) > 2 * np.pi:
                 phase[i+1:] += np.pi
         
     else:
@@ -117,8 +117,8 @@ def read_data(fp: str, instr_is_opx: bool, lo_freqs: list=None) -> Tuple[np.ndar
         
         phase=np.array([np.arctan2( np.imag(x), np.real(x) ) for x in response])
         for i in range(len(phase) - 1):
-            if phase[i+1] - phase[i] < 0.1:
-                phase[i+1:] += 2 * np.pi
+            if np.abs(phase[i+1] - phase[i]) > 2 * np.pi:
+                phase[i+1:] += np.pi
 
     return frequency, magnitude, phase
 
