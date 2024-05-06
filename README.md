@@ -31,6 +31,7 @@ more broadly.
 ## Dependencies
 
 * [QuTiP](https://qutip.org)
+* [SCqubits](https://github.com/scqubits/scqubits)
 * [InfluxDB client](https://docs.influxdata.com/influxdb/cloud/api-guide/client-libraries/python/)
 
 ## Funding
