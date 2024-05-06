@@ -17,6 +17,10 @@ class HamiltonianType(Enum):
     TRACE = 'trace'
 
 
+class DeviceType(Enum):
+    ABSTRACT = 'uninstantiated'
+    JC = 'transmission line + transmon'
+
 class Hamiltonian:
     """
     Abstract class required to implement any Hamiltonian
