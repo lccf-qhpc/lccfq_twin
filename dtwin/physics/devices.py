@@ -4,8 +4,9 @@ __author__ = "Santiago Nunez-Corrales, Oliver Wolff"
 __copyright__ = "Copyright 2024, University of Illinois Urbana-Champaign"
 
 import scqubits as scq
+from qutip import Qobj
 from abc import ABC, abstractmethod
-from typing import Dict, List, Tuple, Union
+from typing import Dict, List, Union
 from dtwin.physics.base import DeviceType
 
 # Provide convenient units
@@ -52,41 +53,41 @@ class AbstractQuantumDevice(ABC):
         # Setup the system, device specific
         self.setup_system()
 
-    def get_bare_H(self):
+    def get_bare_H(self) -> Qobj:
         """
         Obtain the bare Hamiltonian for the device
 
-        :return: TODO
+        :return: bare Hamiltonian
         """
         return self.bare_H
 
-    def get_dressed_H(self):
+    def get_dressed_H(self) -> Qobj:
         """
         Return the dressed Hamiltonian for the device
 
-        :return: TODO
+        :return: dressed Hamiltonian
         """
         return self.dressed_H
 
-    def get_evals(self):
+    def get_evals(self, component: str) -> List[Qobj]:
         pass
 
-    def get_evecs(self):
+    def get_evecs(self, component: str) -> List[Qobj]:
         pass
 
     def plot_evals_params(self):
         pass
 
     @abstractmethod
-    def setup_system(self):
+    def setup_system(self) -> None:
         pass
 
     @abstractmethod
-    def validate_params(self):
+    def validate_params(self) -> bool:
         pass
 
     @abstractmethod
-    def get_ops(self):
+    def get_ops(self) -> List[Qobj]:
         pass
 
 
@@ -102,7 +103,6 @@ class TLineTransmonDevice(AbstractQuantumDevice):
         # Validate parameters
         if not self.validate_params():
             raise QuantumDeviceException('Parameters not correct')
-
 
     def setup_system(self):
         """
@@ -147,7 +147,7 @@ class TLineTransmonDevice(AbstractQuantumDevice):
         # Now, generate a lookup table to the closes integer states
         self.hspace.generate_lookup()
 
-    def validate_params(self):
+    def validate_params(self) -> bool:
         """
         Validate parameters to the transmission line - transmon
 
@@ -168,3 +168,11 @@ class TLineTransmonDevice(AbstractQuantumDevice):
             return set(jc_params).symmetric_difference(self.params.keys()) == set()
         else:
             return False
+
+    def get_ops(self) -> List[Qobj]:
+        """
+        Obtain the operators to be used for stochastic dynamics
+
+        :return: List of operators
+        """
+        pass
