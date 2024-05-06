@@ -89,6 +89,7 @@ class AbstractQuantumDevice(ABC):
     def get_ops(self):
         pass
 
+
 class TLineTransmonDevice(AbstractQuantumDevice):
     """
     A simple resonator-transmon device
