@@ -4,9 +4,8 @@ __author__ = "Santiago Nunez-Corrales, Oliver Wolff"
 __copyright__ = "Copyright 2024, University of Illinois Urbana-Champaign"
 
 import scqubits as scq
-from abc import ABC, abstractmethod
-from typing import Dict, List, Tuple, Union
-from dtwin.physics.base import DeviceType
+from typing import Dict, List, Union
+from dtwin.physics.base import DeviceType, AbstractQuantumDevice
 
 # Provide convenient units
 scq.set_units('GHz')
@@ -19,75 +18,6 @@ class QuantumDeviceException(Exception):
 
     def __init__(self, error: str) -> None:
         super().__init__("Device error: ", error)
-
-
-class AbstractQuantumDevice(ABC):
-    """
-    A class to inherit from that contains methods and fields useful for
-    simulating manufacturable transmon-based devices.
-    """
-
-    def __init__(self, name: str, params: Dict[str, Union[int, float]]):
-        """
-        Initializing the abstract class
-
-        :param name: Name of the device
-        :param params: Specific parameters to send to the device as a dictionary
-        """
-
-        # Configuration inputs
-        self.type = DeviceType.ABSTRACT
-        self.name = name
-        self.params = params
-
-        # Internal objects
-        self.hspace = None
-        self.bare_H = None
-        self.dressed_H = None
-        self.ops = None
-
-        # Define a system, not initialized at the start
-        self.system = None
-
-        # Setup the system, device specific
-        self.setup_system()
-
-    def get_bare_H(self):
-        """
-        Obtain the bare Hamiltonian for the device
-
-        :return: TODO
-        """
-        return self.bare_H
-
-    def get_dressed_H(self):
-        """
-        Return the dressed Hamiltonian for the device
-
-        :return: TODO
-        """
-        return self.dressed_H
-
-    def get_evals(self):
-        pass
-
-    def get_evecs(self):
-        pass
-
-    def plot_evals_params(self):
-        pass
-
-    @abstractmethod
-    def setup_system(self):
-        pass
-
-    @abstractmethod
-    def validate_params(self):
-        pass
-
-    @abstractmethod
-    def get_ops(self):
-        pass
 
 
 class TLineTransmonDevice(AbstractQuantumDevice):

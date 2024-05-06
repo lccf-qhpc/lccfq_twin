@@ -3,8 +3,8 @@
 __author__ = "Santiago Nunez-Corrales and Samihr Hermes"
 __copyright__ = "Copyright 2024, University of Illinois Urbana-Champaign"
 
-from qutip import tensor, qeye
-from typing import List
+from abc import ABC, abstractmethod
+from typing import Dict, List, Union
 from enum import Enum
 
 
@@ -21,87 +21,71 @@ class DeviceType(Enum):
     ABSTRACT = 'uninstantiated'
     JC = 'transmission line + transmon'
 
-class Hamiltonian:
-    """
-    Abstract class required to implement any Hamiltonian
 
-    Operators are stored hierarchically to maintain traceability
+class AbstractQuantumDevice(ABC):
+    """
+    A class to inherit from that contains methods and fields useful for
+    simulating manufacturable transmon-based devices.
     """
 
-    def __init__(self, h_type=HamiltonianType.BASE):
+    def __init__(self, name: str, params: Dict[str, Union[int, float]]):
         """
-        Base code for all concrete instances
+        Initializing the abstract class
+
+        :param name: Name of the device
+        :param params: Specific parameters to send to the device as a dictionary
         """
+
+        # Configuration inputs
+        self.type = DeviceType.ABSTRACT
+        self.name = name
+        self.params = params
+
+        # Internal objects
+        self.hspace = None
+        self.bare_H = None
+        self.dressed_H = None
         self.ops = None
-        self.H = None
-        self.h_type = h_type
 
-    def extend_fock_space(self, ndim, first=True) -> None:
-        """
-        Extend the Fock space using a tensor product to produce the correct match
+        # Define a system, not initialized at the start
+        self.system = None
 
-        :param ndim: dimension of the incoming Fock space
-        :param first: use this Hamiltonian operators first in the tensor product
-        :return: nothing
-        """
+        # Setup the system, device specific
+        self.setup_system()
 
-        # Identity for corresponding Fock space
-        space = qeye(ndim)
+    def get_bare_H(self):
+        """
+        Obtain the bare Hamiltonian for the device
 
-        if first:
-            self.ops[self.h_type] = map(
-                lambda op: tensor(op, space),
-                self.ops[self.h_type]
-            )
-        else:
-            self.ops[self.h_type] = map(
-                lambda op: tensor(space, op),
-                self.ops[self.h_type]
-            )
+        :return: TODO
+        """
+        return self.bare_H
 
-        # Compute the Hamiltonian again in the new basis
-        self.compute_h()
+    def get_dressed_H(self):
+        """
+        Return the dressed Hamiltonian for the device
 
-    def get_main_ops(self) -> List:
+        :return: TODO
         """
-        Return the main operators
-        :return: list of operators used in actual computations
-        """
-        return self.ops[self.h_type]
+        return self.dressed_H
 
-    def doppel_ops(self) -> None:
-        """
-        Create doppelgängers of the main operators internally.
-        :return: nothing
-        """
-        self.ops['doppel'] = self.get_main_ops()
+    def get_evals(self):
+        pass
 
-    def get_doppel_ops(self) -> List:
-        """
-        Obtain the doppelgängers of the operators. This should except after deletion.
+    def get_evecs(self):
+        pass
 
-        :return: List of doopelgänger operators
-        """
-        return self.ops['doppel']
+    def plot_evals_params(self):
+        pass
 
-    def doppel_to_main(self) -> None:
-        """
-        Undo any changes done to main by copying doppelgängers back
-        and erasing them later
-        :return:
-        """
-        self.ops[self.h_type] = self.ops['doppel']
-        del self.ops['doppel']
+    @abstractmethod
+    def setup_system(self):
+        pass
 
-    def get_fock_dim(self) -> int:
-        """
-        Obtain the dimension of the Fock space spanned by the operators
-        :return: integer dimension of the Fock space
-        """
-        return len(self.ops[self.h_type])
+    @abstractmethod
+    def validate_params(self):
+        pass
 
-    def compute_h(self, *args) -> None:
-        """
-        Placeholder function to compute the Hamiltonian as needed. To be overridden by derived classes.
-        """
+    @abstractmethod
+    def get_ops(self):
         pass
