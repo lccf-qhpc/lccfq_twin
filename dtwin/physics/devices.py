@@ -4,7 +4,7 @@ __author__ = "Santiago Nunez-Corrales, Oliver Wolff"
 __copyright__ = "Copyright 2024, University of Illinois Urbana-Champaign"
 
 import scqubits as scq
-from qutip import Qobj
+from qutip import Qobj, qeye, tensor
 from abc import ABC, abstractmethod
 from typing import Dict, List, Union
 from dtwin.physics.base import DeviceType
@@ -175,4 +175,20 @@ class TLineTransmonDevice(AbstractQuantumDevice):
 
         :return: List of operators
         """
-        pass
+
+        if self.system is None:
+            return list()
+
+        # Adjust the operators to have the correct dimension as that of the truncated
+        # Hilbert space
+        adj_resonator_op = tensor(
+            self.system['resonator'].creation_operator(),
+            qeye(self.params['ndim_t'])
+        )
+
+        adj_transmon_op = tensor(
+            qeye(self.params['ndim_r']),
+            self.system['transmon'].n_operator()
+        )
+
+        return [adj_resonator_op, adj_transmon_op]
