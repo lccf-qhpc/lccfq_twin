@@ -149,7 +149,8 @@ class TLineTransmonDevice(AbstractQuantumDevice):
 
     def validate_params(self):
         """
-        Validate
+        Validate parameters to the transmission line - transmon
+
         :return: True if parameters are correct and complete
                  False otherwise
         """
