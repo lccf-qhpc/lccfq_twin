@@ -3,18 +3,10 @@
 __author__ = "Santiago Nunez-Corrales and Samihr Hermes"
 __copyright__ = "Copyright 2024, University of Illinois Urbana-Champaign"
 
-from abc import ABC, abstractmethod
 from typing import Dict, List, Union
+from abc import ABC, abstractmethod
+from qutip import Qobj
 from enum import Enum
-
-
-class HamiltonianType(Enum):
-    BASE = 'base'
-    QHO = 'qho'
-    TRANSMON = 'transmon'
-    INTERACTION = 'interaction'
-    JC = 'jc'
-    TRACE = 'trace'
 
 
 class DeviceType(Enum):
@@ -53,7 +45,7 @@ class AbstractQuantumDevice(ABC):
         # Setup the system, device specific
         self.setup_system()
 
-    def get_bare_H(self):
+    def get_bare_H(self) -> Qobj:
         """
         Obtain the bare Hamiltonian for the device
 
@@ -61,7 +53,7 @@ class AbstractQuantumDevice(ABC):
         """
         return self.bare_H
 
-    def get_dressed_H(self):
+    def get_dressed_H(self) -> Qobj:
         """
         Return the dressed Hamiltonian for the device
 
@@ -69,23 +61,20 @@ class AbstractQuantumDevice(ABC):
         """
         return self.dressed_H
 
-    def get_evals(self):
+    def get_evals(self, component: str) -> Qobj:
         pass
 
-    def get_evecs(self):
-        pass
-
-    def plot_evals_params(self):
+    def get_evecs(self, component: str) -> Qobj:
         pass
 
     @abstractmethod
-    def setup_system(self):
+    def setup_system(self) -> None:
         pass
 
     @abstractmethod
-    def validate_params(self):
+    def validate_params(self) -> bool:
         pass
 
     @abstractmethod
-    def get_ops(self):
+    def get_ops(self) -> List[Qobj]:
         pass
