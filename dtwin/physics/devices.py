@@ -33,8 +33,7 @@ class TLineTransmonDevice(AbstractQuantumDevice):
         if not self.validate_params():
             raise QuantumDeviceException('Parameters not correct')
 
-
-    def setup_system(self):
+    def setup_system(self) -> None:
         """
         Prepare a system composed of a resonator for the transmission line
         and a transmon
@@ -77,7 +76,7 @@ class TLineTransmonDevice(AbstractQuantumDevice):
         # Now, generate a lookup table to the closes integer states
         self.hspace.generate_lookup()
 
-    def validate_params(self):
+    def validate_params(self) -> bool:
         """
         Validate parameters to the transmission line - transmon
 
