@@ -76,5 +76,5 @@ class AbstractQuantumDevice(ABC):
         pass
 
     @abstractmethod
-    def get_ops(self) -> List[Qobj]:
+    def get_ops(self) -> Dict[str, ndarray]:
         pass

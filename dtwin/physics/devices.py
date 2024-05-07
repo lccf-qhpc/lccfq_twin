@@ -4,8 +4,9 @@ __author__ = "Santiago Nunez-Corrales, Oliver Wolff"
 __copyright__ = "Copyright 2024, University of Illinois Urbana-Champaign"
 
 import scqubits as scq
-from typing import Dict, List, Union
 from dtwin.physics.base import DeviceType, AbstractQuantumDevice
+from typing import Dict, Union
+from numpy import ndarray
 
 # Provide convenient units
 scq.set_units('GHz')
@@ -97,3 +98,19 @@ class TLineTransmonDevice(AbstractQuantumDevice):
             return set(jc_params).symmetric_difference(self.params.keys()) == set()
         else:
             return False
+
+    def get_ops(self) -> Dict[str, ndarray]:
+        """
+        Obtain the list of relevant operators per each component of the device to then
+        compute dynamics with it. For the moment, only the resonator operator interacts
+        with the cavity directly, as reflected later in the in dynamics.
+
+        :return:
+        """
+
+        ops = {
+            'resonator': self.system['resonator'].creation_operator(),
+            'transmon': self.system['transmon'].n_operator()
+        }
+
+        return ops
