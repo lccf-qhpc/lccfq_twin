@@ -5,3 +5,4 @@ matplotlib~=3.8.2
 setuptools~=49.2.1
 sphinx~=7.2.6
 sphinx_rtd_theme~=2.0.0
+scqubits~=4.0.0
