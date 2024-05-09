@@ -5,12 +5,13 @@ __copyright__ = "Copyright 2024, University of Illinois Urbana-Champaign"
 
 import numpy as np
 from dtwin.physics.base import AbstractQuantumDevice
+from qutip import qeye, tensor, coherent, lindblad_dissipator, liouvillian, spre, spost
 from qutip.solver import Result
 
 
 class Dynamics:
     """
-    A class that implements stochastic quantum dynamics given a device specification
+    A class that implements stochastic quantum dynamics given a device specification.
     """
 
     def __init__(self):
@@ -21,11 +22,30 @@ class Dynamics:
         defensive programming.
         """
 
-        self.device = None
-        self.solver = 'platen'
-        self.decay_rate = 0.0
-        self.sub_samples = 50
-        self.timespan = None
+        # Non-qutip structures
+        self.__device = None
+        self.__solver = 'platen'
+        self.__decay_rate = 0.0
+        self.__sub_samples = 50
+        self.__eval_rho_0 = 1.0
+        self.__timespan = None
+
+        # QuTiP structures to re-utilize
+        self.__a = None
+        self.__x = None
+        self.__y = None
+        self.__cops = None
+        self.__eops = None
+
+        # Superoperators
+        self.__L = None
+        self.__D = None
+
+        # Initial state
+        self.__rho_0 = None
+
+        # Dissipation functions
+        self._d = None
 
     def set_device(self, device: AbstractQuantumDevice) -> None:
         """
@@ -34,18 +54,10 @@ class Dynamics:
         :param device: Device to use for the calculations
         :return: none
         """
+        self.__device = device
 
-        self.device = device
-
-    def set_solver(self, solver: str) -> None:
-        """
-        Configure the solver for the `general_stochastic` method in QuTiP
-
-        :param solver: name of solver recognized by QuTiP
-        :return: none
-        """
-
-        self.solver = solver
+        # Setting a new device triggers a reconfiguration
+        self.__internal_qutip_setup()
 
     def set_decay_rate(self, rate: float) -> None:
         """
@@ -54,7 +66,25 @@ class Dynamics:
         :param rate: rate
         :return: none
         """
-        self.decay_rate = rate
+        self.__decay_rate = rate
+
+        # Setting a new decay rate triggers a reconfiguration
+        self.__internal_qutip_setup()
+
+    def set_rho_0_eval(self, eval: float) -> None:
+        self.__eval_rho_0 = eval
+
+        # Setting a new eigenvalue for the initial state triggers a reconfiguration
+        self.__internal_qutip_setup()
+
+    def set_solver(self, solver: str) -> None:
+        """
+        Configure the solver for the `general_stochastic` method in QuTiP
+
+        :param solver: name of solver recognized by QuTiP
+        :return: none
+        """
+        self.__solver = solver
 
     def set_subsampling(self, subsamples: int) -> None:
         """
@@ -63,7 +93,7 @@ class Dynamics:
         :param subsamples: number of subsamples
         :return: none
         """
-        self.sub_samples = subsamples
+        self.__sub_samples = subsamples
 
     def set_timespan(self, maxtime: float, resolution: int = 1000) -> None:
         """
@@ -73,8 +103,41 @@ class Dynamics:
         :param resolution: number of samples, defaults to 1000
         :return:
         """
+        self.__timespan = np.linspace(0.0, maxtime, num=resolution, endpoint=True)
 
-        self.times = np.linspace(0.0, maxtime, num=resolution, endpoint=True)
+    def __internal_qutip_setup(self):
+        """
+        Once all pieces of the specification are ready, pre-compute QuTiP
+        objects required to perform single shots.
+
+        :return: None
+        """
+
+        # Obtain dimensions of the corresponding Fock system
+        # TODO: this needs to become more general
+        ndim_r = self.__device.get_param('ndim_r')
+        ndim_t = self.__device.get_param('ndim_t')
+
+        # Set initial $\rho$ state
+        # TODO: investigate the impact of using 'analytic' vs 'operator'
+        self.__rho_0 = coherent(ndim_r + ndim_t, np.sqrt(self.__eval_rho_0), method='analytic')
+
+        # Adjusted operator from resonator
+        op = self.__device.get_ops['resonator']
+        ndim_t = self.__device.get_param('ndim_t')
+        self.__a = tensor(op, qeye(ndim_t))
+
+        # Operators in quadrature terms
+        self.__x = self.__a + self.__a.dag()
+        self.__y = -1.0j*(self.__a - self.__a.dag())
+
+        # Collapse operators and expectation of operators
+        self.__cops = [np.sqrt(self.__decay_rate) * self.__a]
+        self.__eops = [self.__a.dag() * self.__a, self.__x, self.__y]
+
+        # Superoperators
+        self.__L = liouvillian(self.__device.get_dressed_H())
+        self.__D = lindblad_dissipator(self.__cops[0])
 
     def do_shot(self) -> Result:
         pass
