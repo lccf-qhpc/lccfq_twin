@@ -5,7 +5,8 @@ __copyright__ = "Copyright 2024, University of Illinois Urbana-Champaign"
 
 import numpy as np
 from dtwin.physics.base import AbstractQuantumDevice
-from qutip import qeye, tensor, coherent, lindblad_dissipator, liouvillian, spre, spost
+from qutip import (qeye, tensor, coherent , general_stochastic, ket2dm,
+                   lindblad_dissipator, liouvillian, parallel_map, spre, spost)
 from qutip.expect import expect_rho_vec
 from qutip.solver import Result
 
@@ -115,21 +116,21 @@ class Dynamics:
         self.__langevin = {}
 
         # Setup drift function
-        D1 = self.__L + self.__D
+        __D1 = self.__L + self.__D
 
         def d1(t, state):
-            return D1 * state
+            return __D1 * state
 
         # Setup diffusion function
-        D21 = spre(self.__cops[0]) + spost(self.__cops[0].dag())
-        D22 = spre(self.__cops[0]) + spost(self.__cops[0].dag())
+        __D21 = spre(self.__cops[0]) + spost(self.__cops[0].dag())
+        __D22 = spre(self.__cops[0]) + spost(self.__cops[0].dag())
 
         def d2(t, state):
-            exp_1 = expect_rho_vec(D21.data, state, False)
-            drho_1 = D21*state - exp_1*state
+            exp_1 = expect_rho_vec(__D21.data, state, False)
+            drho_1 = __D21*state - exp_1*state
 
-            exp_2 = expect_rho_vec(D22.data, state, False)
-            drho_2 = D22 * state - exp_2 * state
+            exp_2 = expect_rho_vec(__D22.data, state, False)
+            drho_2 = __D22 * state - exp_2 * state
 
             return np.vstack([1.0 / np.sqrt(2) * drho_1, -1.0j / np.sqrt(2) * drho_2])
 
@@ -174,4 +175,23 @@ class Dynamics:
         self.__langevin_setup()
 
     def do_shot(self) -> Result:
-        pass
+        """
+        Run a single shot of the device
+
+        :return: QuTiP Result object with integrated dynamics
+        """
+        return general_stochastic(
+            ket2dm(self.__rho_0),
+            self.__timespan,
+            self.__langevin['d1'],
+            self.__langevin['d2'],
+            e_ops=self.__eops,
+            len_d2=2,
+            ntraj=1,
+            nsubsteps=self.__sub_samples,
+            solver=self.__solver,
+            dW_factors=[np.sqrt(2/self.__decay_rate), np.sqrt(2/self.__decay_rate)],
+            m_ops=[spre(self.__x), spre(self.__y)],
+            store_measurements=True,
+            map_func=parallel_map
+        )
