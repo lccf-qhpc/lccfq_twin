@@ -34,7 +34,10 @@ class TLineTransmonDevice(AbstractQuantumDevice):
         if not self.validate_params():
             raise QuantumDeviceException('Parameters not correct')
 
-    def setup_system(self) -> None:
+        # Setup the system internally
+        self.__setup_system()
+
+    def __setup_system(self) -> None:
         """
         Prepare a system composed of a resonator for the transmission line
         and a transmon
@@ -94,7 +97,7 @@ class TLineTransmonDevice(AbstractQuantumDevice):
             'ndim_r'
         ]
 
-        if not self.params is None:
+        if self.params is not None:
             return set(jc_params).symmetric_difference(self.params.keys()) == set()
         else:
             return False
