@@ -6,6 +6,7 @@ __copyright__ = "Copyright 2024, University of Illinois Urbana-Champaign"
 import numpy as np
 from dtwin.physics.base import AbstractQuantumDevice
 from qutip import qeye, tensor, coherent, lindblad_dissipator, liouvillian, spre, spost
+from qutip.expect import expect_rho_vec
 from qutip.solver import Result
 
 
@@ -45,7 +46,7 @@ class Dynamics:
         self.__rho_0 = None
 
         # Dissipation functions
-        self._d = None
+        self.__langevin = None
 
     def set_device(self, device: AbstractQuantumDevice) -> None:
         """
@@ -105,6 +106,36 @@ class Dynamics:
         """
         self.__timespan = np.linspace(0.0, maxtime, num=resolution, endpoint=True)
 
+    def __langevin_setup(self):
+        """
+        Create and store the functions that implement the Langevin dynamics in the Lindblad solution.
+
+        :return: none
+        """
+        self.__langevin = {}
+
+        # Setup drift function
+        D1 = self.__L + self.__D
+
+        def d1(t, state):
+            return D1 * state
+
+        # Setup diffusion function
+        D21 = spre(self.__cops[0]) + spost(self.__cops[0].dag())
+        D22 = spre(self.__cops[0]) + spost(self.__cops[0].dag())
+
+        def d2(t, state):
+            exp_1 = expect_rho_vec(D21.data, state, False)
+            drho_1 = D21*state - exp_1*state
+
+            exp_2 = expect_rho_vec(D22.data, state, False)
+            drho_2 = D22 * state - exp_2 * state
+
+            return np.vstack([1.0 / np.sqrt(2) * drho_1, -1.0j / np.sqrt(2) * drho_2])
+
+        self.__langevin['d1'] = d1
+        self.__langevin['d2'] = d2
+
     def __internal_qutip_setup(self):
         """
         Once all pieces of the specification are ready, pre-compute QuTiP
@@ -113,7 +144,7 @@ class Dynamics:
         :return: None
         """
 
-        # Obtain dimensions of the corresponding Fock system
+        # Obtain Fock dimension of (parts of the) system
         # TODO: this needs to become more general
         ndim_r = self.__device.get_param('ndim_r')
         ndim_t = self.__device.get_param('ndim_t')
@@ -138,6 +169,9 @@ class Dynamics:
         # Superoperators
         self.__L = liouvillian(self.__device.get_dressed_H())
         self.__D = lindblad_dissipator(self.__cops[0])
+
+        # Configure Langevin functions
+        self.__langevin_setup()
 
     def do_shot(self) -> Result:
         pass
