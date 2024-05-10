@@ -6,6 +6,7 @@ __copyright__ = "Copyright 2024, University of Illinois Urbana-Champaign"
 from typing import Dict, List, Union
 from abc import ABC, abstractmethod
 from qutip import Qobj
+from numpy import ndarray
 from enum import Enum
 
 
@@ -44,6 +45,15 @@ class AbstractQuantumDevice(ABC):
 
         # Setup the system, device specific
         self.setup_system()
+
+    def get_param(self, pname: str) -> Union[int, float]:
+        """
+        Get the value of a parameter
+
+        :param pname: name of the parameter
+        :return: value
+        """
+        return self.params[pname]
 
     def get_bare_H(self) -> Qobj:
         """
