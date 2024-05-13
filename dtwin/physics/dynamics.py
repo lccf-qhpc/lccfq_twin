@@ -244,8 +244,8 @@ class Dynamics:
             ntraj=1,
             nsubsteps=self.__sub_samples,
             solver=self.__solver,
-
-            # We use this as an approximation to a much more complicated Lindblad equation for the general case.
+            # We use these coefficients as an approximation to a much more complicated Lindblad equation for the
+            # general case.
             #
             # See Eq. 46 in:
             #
