@@ -48,7 +48,7 @@ class TLineTransmonDevice(AbstractQuantumDevice):
         # Specify the system
         self.system = {
             'resonator': scq.Oscillator(
-                self.params['Eosc'],
+                self.params['Eres'],
                 self.params['ndim_r']
             ),
             'transmon': scq.Transmon(

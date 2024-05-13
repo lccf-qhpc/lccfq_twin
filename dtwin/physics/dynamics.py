@@ -4,6 +4,7 @@ __author__ = "Santiago Nunez-Corrales, Oliver Wolff"
 __copyright__ = "Copyright 2024, University of Illinois Urbana-Champaign"
 
 import numpy as np
+from scipy.constants import hbar, k
 from dtwin.physics.base import AbstractQuantumDevice
 from qutip import (qeye, tensor, coherent , general_stochastic, ket2dm,
                    lindblad_dissipator, liouvillian, parallel_map, spre, spost)
@@ -24,13 +25,17 @@ class Dynamics:
         defensive programming.
         """
 
-        # Non-qutip structures
+        # Configurations
         self.__device = None
         self.__solver = 'platen'
-        self.__decay_rate = 0.0
         self.__sub_samples = 50
         self.__eval_rho_0 = 1.0
         self.__timespan = None
+
+        # Thermal bath
+        self.__decay_rate = 0.0
+        self.__avg_nth = 0.0
+        self.__T = 0.0
 
         # QuTiP structures to re-utilize
         self.__a = None
@@ -73,6 +78,32 @@ class Dynamics:
         # Setting a new decay rate triggers a reconfiguration
         self.__internal_qutip_setup()
 
+    def set_avg_nth_from_temp(self, temp: float) -> None:
+        """
+        Configure the average photon number from a given temperature.
+
+        :param temp: temperature of the bath
+        :return: None
+        """
+        self.__T = temp
+        self.__avg_nth = self.__nth_from_temp(temp)
+
+        # Setting a new average photon number triggers a reconfiguration
+        self.__internal_qutip_setup()
+
+    def set_avg_nth(self, nth: float) -> None:
+        """
+        Configure the average photon number directly
+
+        :param nth: average photon number
+        :return: None
+        """
+        self.__avg_nth = nth
+        self.__T = self.__temp_from_nth(nth)
+
+        # Setting a new average photon number triggers a reconfiguration
+        self.__internal_qutip_setup()
+
     def set_rho_0_eval(self, eval: float) -> None:
         self.__eval_rho_0 = eval
 
@@ -106,6 +137,26 @@ class Dynamics:
         :return:
         """
         self.__timespan = np.linspace(0.0, maxtime, num=resolution, endpoint=True)
+
+    def __nth_from_temp(self, temp: float) -> float:
+        """
+        Calculate the average photon number from a temperature value using Eq. 2.141
+        from Introduction to Quantum Optics (Gerry & Knight, 2005).
+
+        :param temp: temperature of the bath
+        :return: average photon number
+        """
+        return 1.0/(np.exp((hbar*self.__device['resonator'].params['Eres'])/(k*temp)) - 1)
+
+    def __temp_from_nth(self, nth: float) -> float:
+        """
+        Calculate the temperature of the bath from an average photon number using Eq. 2.141
+        from Introduction to Quantum Optics (Gerry & Knight, 2005).
+
+        :param nth: average photon number
+        :return: temperature of the bath
+        """
+        return -1.0*((hbar*self.__device['resonator'].params['Eres'])/(k))*np.log((1/nth) + 1)
 
     def __langevin_setup(self):
         """
@@ -164,12 +215,15 @@ class Dynamics:
         self.__y = -1.0j*(self.__a - self.__a.dag())
 
         # Collapse operators and expectation of operators
-        self.__cops = [np.sqrt(self.__decay_rate) * self.__a]
+        self.__cops = [
+            np.sqrt(self.__decay_rate * (1 + self.__avg_nth)) * self.__a,
+            np.sqrt(self.__decay_rate * self.__avg_nth) * self.__a.dag()
+        ]
         self.__eops = [self.__a.dag() * self.__a, self.__x, self.__y]
 
         # Superoperators
         self.__L = liouvillian(self.__device.get_dressed_H())
-        self.__D = lindblad_dissipator(self.__cops[0])
+        self.__D = lindblad_dissipator(self.__cops[0], self.__cops[1])
 
         # Configure Langevin functions
         self.__langevin_setup()
@@ -190,7 +244,14 @@ class Dynamics:
             ntraj=1,
             nsubsteps=self.__sub_samples,
             solver=self.__solver,
-            dW_factors=[np.sqrt(2/self.__decay_rate), np.sqrt(2/self.__decay_rate)],
+            # We use these coefficients as an approximation to a much more complicated Lindblad equation for the
+            # general case.
+            #
+            # See Eq. 46 in:
+            #
+            # Isar, A., Sandulescu, A. and Scheid, W., 2003. Lindblad master equation for the damped harmonic oscillator
+            # with deformed dissipation. Physica A: Statistical Mechanics and its Applications, 322, pp.233-246.
+            dW_factors=[np.sqrt(self.__decay_rate/2), np.sqrt(self.__decay_rate/2)],
             m_ops=[spre(self.__x), spre(self.__y)],
             store_measurements=True,
             map_func=parallel_map
