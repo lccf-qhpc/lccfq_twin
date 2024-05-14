@@ -3,7 +3,7 @@
 __author__ = "Santiago Nunez-Corrales and Samihr Hermes"
 __copyright__ = "Copyright 2024, University of Illinois Urbana-Champaign"
 
-from typing import Dict, List, Union
+from typing import Dict, Union
 from abc import ABC, abstractmethod
 from qutip import Qobj
 from numpy import ndarray
@@ -21,7 +21,7 @@ class AbstractQuantumDevice(ABC):
     simulating manufacturable transmon-based devices.
     """
 
-    def __init__(self, name: str, params: Dict[str, Union[int, float]]):
+    def __init__(self, name: str, params: Dict):
         """
         Initializing the abstract class
 

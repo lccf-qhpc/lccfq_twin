@@ -5,6 +5,7 @@ __copyright__ = "Copyright 2024, University of Illinois Urbana-Champaign"
 
 import scqubits as scq
 from dtwin.physics.base import DeviceType, AbstractQuantumDevice
+from dtwin.system.exceptions import QuantumDeviceException
 from typing import Dict, Union
 from numpy import ndarray
 
@@ -12,21 +13,12 @@ from numpy import ndarray
 scq.set_units('GHz')
 
 
-class QuantumDeviceException(Exception):
-    """
-    Exceptions for a quantum device
-    """
-
-    def __init__(self, error: str) -> None:
-        super().__init__("Device error: ", error)
-
-
 class TLineTransmonDevice(AbstractQuantumDevice):
     """
     A simple resonator-transmon device
     """
 
-    def __init__(self, name, params: Dict[str, Union[int, float]]):
+    def __init__(self, name, params: Dict):
         super().__init__(name, params)
         self.type = DeviceType.JC
 
@@ -48,14 +40,14 @@ class TLineTransmonDevice(AbstractQuantumDevice):
         # Specify the system
         self.system = {
             'resonator': scq.Oscillator(
-                self.params['Eres'],
-                self.params['ndim_r']
+                self.params['resonator']['Eres'],
+                self.params['resonator']['ndim_r']
             ),
             'transmon': scq.Transmon(
-                self.params['EJ'],
-                self.params['EC'],
-                self.params['ng'],
-                self.params['ndim_t']
+                self.params['transmon']['EJ'],
+                self.params['transmon']['EC'],
+                self.params['transmon']['ng'],
+                self.params['transmon']['ndim_t']
             )
         }
 
@@ -68,7 +60,7 @@ class TLineTransmonDevice(AbstractQuantumDevice):
 
         # Add the coupling to the transmission line
         self.hspace.add_interaction(
-            g_strength=self.params['Cg'],
+            g_strength=self.params['coupling']['Cg'],
             op1=self.system['transmon'].n_operator,
             op2=self.system['resonator'].creation_operator,
             add_hc=True
@@ -97,8 +89,10 @@ class TLineTransmonDevice(AbstractQuantumDevice):
             'ndim_r'
         ]
 
+        in_pars = set(self.params['resonator'].keys()).union(set(self.params['transmon'].keys()))
+
         if self.params is not None:
-            return set(jc_params).symmetric_difference(self.params.keys()) == set()
+            return set(jc_params).symmetric_difference(in_pars) == set()
         else:
             return False
 
