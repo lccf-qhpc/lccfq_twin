@@ -176,6 +176,9 @@ def find_freqs(
         data_loc, _ = run_measurement(sweep=sweep, name=msmt_name)
 
         freqs, magnitude, phase = read_data(data_loc.joinpath("data.ddh5"), instr_is_opx, lo_freqs)
+        wide_freqs = freqs
+        wide_magnitude = magnitude
+        wide_phase = phase
     else:
         lo_freqs = None
         vna.fcenter((upper_freq+lower_freq)/2)
@@ -186,7 +189,7 @@ def find_freqs(
         vna.ifbw(bandwidth)
         # TODO: ensure that vna measurement code is updated
         # vna_measurement_defaults(fc=(upper_freq+lower_freq)/2, fs=(upper_freq-lower_freq)/2, pwr=pwr, avg=avg, pts=1001, bw=1000)
-        sweep = once(vna_measurements.current_vna_trace)
+        sweep = once(vna.current_vna_trace)
         data_loc, _ = run_measurement(sweep=sweep, name=msmt_name)
 
         freqs, magnitude, phase = read_data(data_loc.joinpath("data.ddh5"), instr_is_opx)
@@ -203,6 +206,7 @@ def find_freqs(
         duplicates_resolved = True
         argp = np.sort(np.argpartition(spline, -num_resonators)[-num_resonators:])
         candidate_devs_from_mean = {i: d for i, d in enumerate(devs_from_mean) if i in argp}
+        # restructure to better access candidate frequencies
         # candidate_devs_from_mean = [d for i, d in enumerate(devs_from_mean) if i in argp]
         
         for i in range(len(argp) - 1):
@@ -253,7 +257,7 @@ def find_freqs(
             vna.ifbw(bandwidth)
             # TODO: ensure that vna measurement code is updated
             # vna_measurement_defaults(fc=(upper_freq+lower_freq)/2, fs=(upper_freq-lower_freq)/2, pwr=0, avg=20, pts=1001, bw=1000)
-            sweep = once(vna_measurements.current_vna_trace)
+            sweep = once(vna.current_vna_trace)
             data_loc, _ = run_measurement(sweep=sweep, name=msmt_name)  
             vna.power(-10)  
         
