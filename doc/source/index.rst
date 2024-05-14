@@ -15,7 +15,6 @@ A few pages are going to be shown with some automatically documented code, but t
    :maxdepth: 2
    :caption: Contents:
 
-   driver/index
    instruments/index
    physics/index
 
