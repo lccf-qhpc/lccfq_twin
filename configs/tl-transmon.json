@@ -1,0 +1,42 @@
+{
+  "name": "test-setup",
+  "location": "localhost",
+  "type": "tl-transmon",
+  "device": {
+    "name": "fake-vanilla",
+    "resonator": {
+      "Eres": 1.0,
+      "ndim_r": 20
+    },
+    "transmon": {
+      "EC": 5.0,
+      "EJ": 30.0,
+      "ng": 0.0,
+      "ndim_t": 2
+    },
+    "coupling": {
+      "Cg": 0.05
+    }
+  },
+  "dynamics": {
+    "state": {
+      "type": "coherent",
+      "eval_rho0": 1.0
+    },
+    "bath": {
+      "decay_rate": 0.05,
+      "avg_nth": 0.068
+    },
+    "solver": {
+      "sub_samples": 50,
+      "draft": false
+    }
+  },
+  "service": {
+    "port": 4005
+  },
+  "runtime": {
+    "gpu": "autodetect",
+    "instances": 10
+  }
+}

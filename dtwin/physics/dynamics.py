@@ -4,8 +4,10 @@ __author__ = "Santiago Nunez-Corrales, Oliver Wolff"
 __copyright__ = "Copyright 2024, University of Illinois Urbana-Champaign"
 
 import numpy as np
+from typing import Dict
 from scipy.constants import hbar, k
 from dtwin.physics.base import AbstractQuantumDevice
+from dtwin.system.exceptions import QuantumDynamicsException
 from qutip import (qeye, tensor, coherent , general_stochastic, ket2dm,
                    lindblad_dissipator, liouvillian, parallel_map, spre, spost)
 from qutip.expect import expect_rho_vec
@@ -138,6 +140,46 @@ class Dynamics:
         """
         self.__timespan = np.linspace(0.0, maxtime, num=resolution, endpoint=True)
 
+    def set_from_params(self, params: Dict) -> None:
+        """
+        Configure the dynamics of the device from a params file. This method assumes a
+        device has been set.
+
+        :param params: Parameters for the dynamics
+        :return: None
+        """
+
+        # Set parameters of the thermal bath
+        self.__decay_rate = params['bath']['decay_rate']
+
+        # Set temperature and average photon number depending on what is available
+        if 'avg_nth' in params['bath'].keys():
+            self.__avg_nth = params['bath']['avg_nth']
+            self.__T = self.__temp_from_nth(self.__avg_nth)
+        elif 'T' in params['bath'].keys():
+            self.__T = params['bath']['T']
+            self.__avg_nth = self.__nth_from_temp(self.__T)
+        else:
+            raise QuantumDynamicsException('Thermal bath parameter missing')
+
+        # Set the initial state. At present, we only provide coherent states with a given
+        # eigenvalue. In the future, we will provide Fock states and more alternatives.
+        if 'coherent' in params['state'].keys():
+            self.__eval_rho_0 = params['state']['eval_rho0']
+        else:
+            raise QuantumDynamicsException('Undefined type of initial state')
+
+        # Configure the solver. Based on execution data, `platen` will be the default. If
+        # `draft` mode is active, we use Euler-Maruyama, which has a higher error for short
+        # integration times (T < 150). For the moment, this is a user decision.
+        if params['solver']['draft']:
+            self.__solver = 'euler-maruyama'
+        else:
+            self.__solver = 'platen'
+
+        # Trigger a complete reconfiguration of the process
+        self.__internal_qutip_setup()
+
     def __nth_from_temp(self, temp: float) -> float:
         """
         Calculate the average photon number from a temperature value using Eq. 2.141
@@ -195,9 +237,10 @@ class Dynamics:
 
         :return: None
         """
+        if self.__device is None:
+            raise QuantumDynamicsException('Quantum device not configured.')
 
         # Obtain Fock dimension of (parts of the) system
-        # TODO: this needs to become more general
         ndim_r = self.__device.get_param('ndim_r')
         ndim_t = self.__device.get_param('ndim_t')
 
@@ -234,6 +277,9 @@ class Dynamics:
 
         :return: QuTiP Result object with integrated dynamics
         """
+        if self.__device is None:
+            raise QuantumDynamicsException('Quantum device not configured.')
+
         return general_stochastic(
             ket2dm(self.__rho_0),
             self.__timespan,
