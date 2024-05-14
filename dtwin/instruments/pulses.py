@@ -177,6 +177,7 @@ class WaveformGenerator:
     def gaussian_pulse(self, frequency: float, length: float, amp: float = 1, samples: int=1000) -> Pulse:
         """
         Creates and returns a new constant pulse based on user input
+
         :param frequency: the frequency of the pulse to be created
         :param length: length of pulse to be created
         :param amp: amplitude of pulse
@@ -188,6 +189,7 @@ class WaveformGenerator:
     def constant_pulse(self, frequency: float, length: float, phase: float=0, amp: float=1, samples: int=1000) -> Pulse:
         """
         Creates and returns a new constant pulse based on user input
+
         :param frequency: the frequency of the pulse to be created
         :param length: length of pulse to be created
         :param phase: phase of constant waveform
@@ -211,7 +213,7 @@ class WaveformGenerator:
         """
         Concatenates an arbitrary number of pulses together
         
-        :param *pulses: the Pulse objects to be concatenated
+        :param pulses: the Pulse objects to be concatenated
         :return: a new pulse train
         """
         if not all( isinstance(p, Pulse) for p in pulses):
@@ -238,7 +240,7 @@ class WaveformGenerator:
         """Adds pulses together by superimposing their waveforms. Each pulse must have the same number
         of sample points.
         
-        :param pulses*: the function accepts an arbitrary number of pulses to string add
+        :param pulses: the function accepts an arbitrary number of pulses to string add
         :return: the sum of all pulses passed in to the function"""
         lengths = np.array([len(p.inphase) for p in pulses])      
 

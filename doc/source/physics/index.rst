@@ -9,8 +9,6 @@ for the modules please click on the links below:
     :maxdepth: 2
     :caption: Contents
 
-    base
-    device
+    devices
     dynamics
-    hamiltonians
     
