@@ -4,9 +4,10 @@ __author__ = "Santiago Nunez-Corrales, Oliver Wolff"
 __copyright__ = "Copyright 2024, University of Illinois Urbana-Champaign"
 
 import scqubits as scq
+import jax
 from dtwin.physics.base import DeviceType, AbstractQuantumDevice
 from dtwin.system.exceptions import QuantumDeviceException
-from typing import Dict, Union
+from typing import Dict
 from numpy import ndarray
 
 # Provide convenient units
@@ -47,13 +48,18 @@ class TLineTransmonDevice(AbstractQuantumDevice):
                 self.params['transmon']['EJ'],
                 self.params['transmon']['EC'],
                 self.params['transmon']['ng'],
-                self.params['transmon']['ndim_t']
+                self.params['transmon']['ndim_t'],
+                evals_method='evals_jax_dense',
+                esys_method='esys_jax_dense'
             )
         }
 
         # Use these elements to generate the Hilbert space
-        self.hspace = scq.HilbertSpace([self.system['resonator'],
-                                        self.system['transmon']])
+        self.hspace = scq.HilbertSpace(
+            [self.system['resonator'], self.system['transmon']],
+            evals_method='evals_jax_dense',
+            esys_method='esys_jax_dense'
+        )
 
         # Extract the bare Hamiltonian
         self.bare_H = self.hspace.bare_hamiltonian()
