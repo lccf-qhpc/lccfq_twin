@@ -8,7 +8,7 @@ class Attenuator:
     pass
 
 
-class Amplifer:
+class Amplifier:
     pass
 
 
