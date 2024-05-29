@@ -79,7 +79,7 @@ def read_data(fp: str, instr_is_opx: bool, lo_freqs: list=None) -> Tuple[np.ndar
     :param fp: the filepath where data is stored
     :param instr_is_opx: boolean indicating whether data is from vna or opx
     :return: tuple of frequency, magnitude, unwrapped phase"""
-    logger.debug('Reading data for filepath: ', fp)
+    logger.debug('Reading data for filepath: ', str(fp))
     frequency_name, response_name = data_names(instr_is_opx)
     
     data = datadict_from_hdf5(fp)
@@ -129,7 +129,7 @@ def find_freqs(
         instr_is_opx: bool, 
         msmt_name: str, 
         nreps: int=200, 
-        stdev_cutoff: float=2.5,
+        stdev_cutoff: float=0,
         plot: bool=False,
         pwr: int=0,
         avg_num: int=20,
@@ -139,6 +139,8 @@ def find_freqs(
         ) -> List[int]:
     """Function to find resonator frequencies. Wide sweep measurement is automatically queued, then based
     on largest fluctuations in unwrapped phase, performs narrower measurements around candidate frequencies.
+    OPX measurements are limited to 400 MHz range to avoid mixer recalibration issues. VNA measurements are
+    limited to 1 GHz range for better performance. This can be overridden by setting range_override to True.
     
     :param lower_freq: lower bound of wide sweep where resonators expected to be found
     :param upper_freq: upper bound of wide sweep
@@ -162,12 +164,14 @@ def find_freqs(
         # Functionality for larger frequency ranges will remain in the code.
         if upper_freq-lower_freq > 400e6 and not range_override:
             logger.debug('Frequency range too large for single sweep')
-            raise Exception('Frequency range too large for single sweep. To avoid recalibrating mixers, use smaller range.')
+            raise Exception('Frequency range too large for single sweep. To avoid recalibrating mixers, use smaller range '
+                            'or set range_override to True.')
     
         # TODO: is there a power setting for the OPX?
         if upper_freq-lower_freq > 400e6:
             logger.debug('Frequency range too large for single sweep')
-            raise Exception('Frequency range too large for single sweep. To avoid recalibrating mixers, use smaller range.')
+            raise Exception('Frequency range too large for single sweep. To avoid recalibrating mixers '
+                            ', use smaller range or set range_override to True.')
         qubit = params.active.qubit()
         lo_freqs = list(range(int(lower_freq-BUFFER), int(upper_freq), int(IF_RANGE-BUFFER)))
         lo_sweep = sweep_parameter(param_from_name(f'params.{qubit}.readout.LO'), lo_freqs)
@@ -222,27 +226,37 @@ def find_freqs(
                     if spline[argp[i]] >= spline[argp[j]]:
                         spline[argp[j]] = 0
                         candidate_devs_from_mean[argp[j]] = 0
-                        logger.debug('deleted extra ind at %s', argp[j])
+                        logger.debug('deleted extra ind at %s', str(argp[j]))
                     else:
                         spline[argp[i]] = 0
                         candidate_devs_from_mean[argp[i]] = 0
-                        logger.debug('deleted extra ind at %s', argp[i])
+                        logger.debug('deleted extra ind at %s', str(argp[i]))
                     break
                     
         if duplicates_resolved: duplicates = False
     
     candidate_inds = [p for p, d in zip(argp, candidate_devs_from_mean.values()) if d >= stdev_cutoff]
-    logger.debug('CANDIDATE INDS: ', candidate_inds)
-    logger.debug('CANDIDATE FREQUENCIES: ', freqs[candidate_inds])
+    logger.debug('Candidate indices: %s', str(candidate_inds))
+    logger.debug('Candidate frequencies found: %s', str(freqs[candidate_inds]))
 
     if len(candidate_inds) == 0: # handling if there are no candidate peaks found
         logger.info('No resonator frequencies found')
         if not instr_is_opx:
             vna.power(-10)
         return candidate_inds
+    
+    if plot:
+        fig, ax = plt.subplots(2, 1, figsize=(10, 6))
+        ax[0].plot(freqs, spline, color='blue')
+        ax[0].set_xlabel('Frequency (Hz)')
+        ax[0].set_ylabel('Second derivative of unwrapped phase')
+        ax[1].plot(freqs, phase, color='blue')
+        ax[1].set_xlabel('Frequency (Hz)')
+        ax[1].set_ylabel('Unwrapped phase')
+        plt.show()
 
     for f in freqs[candidate_inds]:
-        logger.debug('GOING INTO LOOP AROUND FREQUENCY: %s', f)
+        logger.debug('Going into loop around frequency: %s', str(f))
         lower_freq = f - SPAN
         upper_freq = f + SPAN
         
