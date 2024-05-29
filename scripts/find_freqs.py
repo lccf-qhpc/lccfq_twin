@@ -53,7 +53,6 @@ STEP = 1e6
 # maximum width of responses you could see from one resonator
 SPAN = 20e6
 
-
 def get_peaks(data: np.ndarray, prominence: float=0, width: float=0) -> Tuple[List[int], Dict[str, float]]:
     """Finds peaks of given array according to scipy find_peaks method
     
@@ -135,7 +134,8 @@ def find_freqs(
         pwr: int=0,
         avg_num: int=20,
         num_points: int=1001,
-        bandwidth: int=1000
+        bandwidth: int=1000,
+        range_override: bool=False
         ) -> List[int]:
     """Function to find resonator frequencies. Wide sweep measurement is automatically queued, then based
     on largest fluctuations in unwrapped phase, performs narrower measurements around candidate frequencies.
@@ -152,6 +152,7 @@ def find_freqs(
     :param avg_num: number of repetitions to be averaged for VNA measurements
     :param num_points: number of points per repetition for VNA measurements
     :param bandwidth: bandwidth of VNA measurements
+    :param range_override: boolean indicating whether to override the frequency range limits for VNA or OPX
     :return: list of frequencies where resonators were identified"""
 
     freqs_list = []
@@ -159,7 +160,7 @@ def find_freqs(
     if instr_is_opx:
         # Prevent user from passing in frequency range over 400 MHz to avoid mixer recalibration issues.
         # Functionality for larger frequency ranges will remain in the code.
-        if upper_freq-lower_freq > 400e6:
+        if upper_freq-lower_freq > 400e6 and not range_override:
             logger.debug('Frequency range too large for single sweep')
             raise Exception('Frequency range too large for single sweep. To avoid recalibrating mixers, use smaller range.')
     
@@ -180,10 +181,13 @@ def find_freqs(
         wide_magnitude = magnitude
         wide_phase = phase
     else:
+        if upper_freq-lower_freq > 1e9 and not range_override:
+            logger.debug('Frequency range too large for single sweep')
+            raise Exception('Frequency range too large for sweep. Please use a smaller range for best results.')
         original_pwr = vna.power()
         lo_freqs = None
         vna.fcenter((upper_freq+lower_freq)/2)
-        vna.fspan((upper_freq-lower_freq)/2)
+        vna.fspan(upper_freq-lower_freq)
         vna.power(pwr)
         vna.avg_num(avg_num)
         vna.num_points(num_points)
