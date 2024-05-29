@@ -33,7 +33,7 @@ from labcore.data.datadict_storage import datadict_from_hdf5
 from labcore.setup_measurements import run_measurement, param_from_name, options
 from labcore.instruments.opx.mixer import MixerConfig, calibrate_mixer
 from qcui_measurement.opx.single_transmon import pulsed_resonator_spec
-from qcui_measurement.vna import vna
+from qcui_measurement.vna import vna, current_vna_trace
 
 logger = logging.getLogger(__name__)
 params = options.parameters
@@ -107,8 +107,8 @@ def read_data(fp: str, instr_is_opx: bool, lo_freqs: list=None) -> Tuple[np.ndar
         phase = phase.flatten()
 
         for i in range(len(phase) - 1):
-            if np.abs(phase[i+1] - phase[i]) > 2 * np.pi:
-                phase[i+1:] += np.pi
+            if np.abs(phase[i+1] - phase[i]) > np.pi:
+                phase[i+1:] += 2 * np.pi
         
     else:
         logger.info('got VNA trace')
@@ -117,8 +117,8 @@ def read_data(fp: str, instr_is_opx: bool, lo_freqs: list=None) -> Tuple[np.ndar
         
         phase=np.array([np.arctan2( np.imag(x), np.real(x) ) for x in response])
         for i in range(len(phase) - 1):
-            if np.abs(phase[i+1] - phase[i]) > 2 * np.pi:
-                phase[i+1:] += np.pi
+            if np.abs(phase[i+1] - phase[i]) > np.pi:
+                phase[i+1:] += 2 * np.pi
 
     return frequency, magnitude, phase
 
@@ -154,15 +154,15 @@ def find_freqs(
     :param bandwidth: bandwidth of VNA measurements
     :return: list of frequencies where resonators were identified"""
 
-    # Prevent user from passing in frequency range over 400 MHz to avoid mixer recalibration issues.
-    # Functionality for larger frequency ranges will remain in the code.
-    if upper_freq-lower_freq > 400e6:
-        logger.debug('Frequency range too large for single sweep')
-        raise Exception('Frequency range too large for single sweep. To avoid recalibrating mixers, use smaller range.')
-    
     freqs_list = []
 
     if instr_is_opx:
+        # Prevent user from passing in frequency range over 400 MHz to avoid mixer recalibration issues.
+        # Functionality for larger frequency ranges will remain in the code.
+        if upper_freq-lower_freq > 400e6:
+            logger.debug('Frequency range too large for single sweep')
+            raise Exception('Frequency range too large for single sweep. To avoid recalibrating mixers, use smaller range.')
+    
         # TODO: is there a power setting for the OPX?
         if upper_freq-lower_freq > 400e6:
             logger.debug('Frequency range too large for single sweep')
@@ -180,6 +180,7 @@ def find_freqs(
         wide_magnitude = magnitude
         wide_phase = phase
     else:
+        original_pwr = vna.power()
         lo_freqs = None
         vna.fcenter((upper_freq+lower_freq)/2)
         vna.fspan((upper_freq-lower_freq)/2)
@@ -189,7 +190,7 @@ def find_freqs(
         vna.ifbw(bandwidth)
         # TODO: ensure that vna measurement code is updated
         # vna_measurement_defaults(fc=(upper_freq+lower_freq)/2, fs=(upper_freq-lower_freq)/2, pwr=pwr, avg=avg, pts=1001, bw=1000)
-        sweep = once(vna.current_vna_trace)
+        sweep = once(current_vna_trace)
         data_loc, _ = run_measurement(sweep=sweep, name=msmt_name)
 
         freqs, magnitude, phase = read_data(data_loc.joinpath("data.ddh5"), instr_is_opx)
@@ -257,9 +258,9 @@ def find_freqs(
             vna.ifbw(bandwidth)
             # TODO: ensure that vna measurement code is updated
             # vna_measurement_defaults(fc=(upper_freq+lower_freq)/2, fs=(upper_freq-lower_freq)/2, pwr=0, avg=20, pts=1001, bw=1000)
-            sweep = once(vna.current_vna_trace)
+            sweep = once(current_vna_trace)
             data_loc, _ = run_measurement(sweep=sweep, name=msmt_name)  
-            vna.power(-10)  
+            vna.power(original_pwr)  
         
         freqs, magnitude, phase = read_data(data_loc.joinpath("data.ddh5"), instr_is_opx)
         
