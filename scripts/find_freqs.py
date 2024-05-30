@@ -247,9 +247,8 @@ def find_freqs(
     if plot:
         fig, ax = plt.subplots(2, 1, figsize=(10, 6))
         ax[0].plot(freqs, spline, color='blue')
-        ax[0].set_xlabel('Frequency (Hz)')
-        ax[0].set_ylabel('Second derivative of unwrapped phase')
-        ax[1].plot(freqs, phase, color='blue')
+        ax[0].set_ylabel('Second derivative of spline')
+        ax[1].plot(freqs, phase)
         ax[1].set_xlabel('Frequency (Hz)')
         ax[1].set_ylabel('Unwrapped phase')
         plt.show()
