@@ -26,6 +26,7 @@ import logging
 from typing import Tuple, List, Dict, Union
 import numpy as np
 import matplotlib.pyplot as plt
+from pywt import cwt
 from scipy.signal import find_peaks
 from scipy.interpolate import CubicSpline
 from labcore.measurement.sweep import sweep_parameter, once
@@ -52,6 +53,10 @@ IF_RANGE = 400e6
 STEP = 1e6
 # maximum width of responses you could see from one resonator
 SPAN = 20e6
+# cutoff for Q above which splines should be used, below which wavelet transforms should be used
+# this is determined by the width of the resonator response
+# TODO: this cutoff should be approximately correct, but should be tested
+Q_CUTOFF = 10e5
 
 def get_peaks(data: np.ndarray, prominence: float=0, width: float=0) -> Tuple[List[int], Dict[str, float]]:
     """Finds peaks of given array according to scipy find_peaks method
@@ -127,7 +132,8 @@ def find_freqs(
         upper_freq: int, 
         num_resonators: int, 
         instr_is_opx: bool, 
-        msmt_name: str, 
+        msmt_name: str,
+        quality_factor: int,
         nreps: int=200, 
         stdev_cutoff: float=0,
         plot: bool=False,
@@ -139,17 +145,20 @@ def find_freqs(
         abbrev_run: bool=True
         ) -> List[int]:
     """Function to find resonator frequencies. Wide sweep measurement is automatically queued, then based
-    on largest fluctuations in unwrapped phase, performs narrower measurements around candidate frequencies.
-    OPX measurements are limited to 400 MHz range to avoid mixer recalibration issues. VNA measurements are
-    limited to 0.5 GHz range for better performance. This can be overridden by setting range_override to True.
+    on largest fluctuations in unwrapped phase, identifies and returns candidate frequencies. If abbrev_run
+    is set to False, the function will perform narrower measurements around candidate frequencies for more
+    fine-tuned resonator search. OPX measurements are limited to 400 MHz range to avoid mixer recalibration
+    issues. VNA measurements are limited to 0.5 GHz range for better performance. This can be overridden by
+    setting range_override to True.
     
     :param lower_freq: lower bound of wide sweep where resonators expected to be found
     :param upper_freq: upper bound of wide sweep
     :param num_resonators: number of resonators to identify
     :param instr_is_opx: boolean is True when data comes from OPX, False when data from VNA
     :param msmt_name: name of experiment for data filename
+    :param quality_factor: approximate quality factor of resonators (order of magnitude is fine)
     :param nreps: number of repetitions for OPX measurements
-    :param stdev_cutoff: standard deviation cutoff for spline of phase data
+    :param stdev_cutoff: standard deviation cutoff for phase data if spline is used
     :param plot: boolean indicating whether to plot the data
     :param pwr: power sent into the fridge
     :param avg_num: number of repetitions to be averaged for VNA measurements
@@ -202,17 +211,23 @@ def find_freqs(
 
         freqs, magnitude, phase = read_data(data_loc.joinpath("data.ddh5"), instr_is_opx)
 
-    spline = CubicSpline(freqs, phase)
-    spline = spline(freqs, 2)
-    spline = np.abs(spline-np.mean(spline))
+    if quality_factor >= Q_CUTOFF:
+        using_spline = True
+        spline = CubicSpline(freqs, phase)
+        spline = spline(freqs, 2)
+        proc_data = np.abs(spline-np.mean(spline))
+    else:
+        using_spline = False
+        proc_data, _ = cwt(phase - np.mean(phase), scales=[int(len(freqs) / 60)], wavelet='mexh')
+        
+    peaks, properties = get_peaks(proc_data)
+    devs_from_mean = [(s - np.mean(proc_data)) / np.std(proc_data) for s in proc_data]
+    candidate_inds = [p for p, d in zip(argp, candidate_devs_from_mean.values()) if d >= stdev_cutoff]
 
-    peaks, properties = get_peaks(spline)
-    devs_from_mean = [(s - np.mean(spline)) / np.std(spline) for s in spline]
-
-    duplicates = True # handling if there are multiple data points that are all on the same peak
+    duplicates = True  # handling if there are multiple data points that are all on the same peak
     while duplicates: 
         duplicates_resolved = True
-        argp = np.sort(np.argpartition(spline, -num_resonators)[-num_resonators:])
+        argp = np.sort(np.argpartition(proc_data, -num_resonators)[-num_resonators:])
         candidate_devs_from_mean = {i: d for i, d in enumerate(devs_from_mean) if i in argp}
         # restructure to better access candidate frequencies
         # candidate_devs_from_mean = [d for i, d in enumerate(devs_from_mean) if i in argp]
@@ -222,23 +237,22 @@ def find_freqs(
                 if np.abs(freqs[argp[i]] - freqs[argp[j]]) < SPAN:
                     duplicates_resolved = False
 
-                    if spline[argp[i]] >= spline[argp[j]]:
-                        spline[argp[j]] = 0
+                    if proc_data[argp[i]] >= proc_data[argp[j]]:
+                        proc_data[argp[j]] = 0
                         candidate_devs_from_mean[argp[j]] = 0
                         logger.debug('deleted extra ind at %s', str(argp[j]))
                     else:
-                        spline[argp[i]] = 0
+                        proc_data[argp[i]] = 0
                         candidate_devs_from_mean[argp[i]] = 0
                         logger.debug('deleted extra ind at %s', str(argp[i]))
                     break
                     
         if duplicates_resolved: duplicates = False
-    
-    candidate_inds = [p for p, d in zip(argp, candidate_devs_from_mean.values()) if d >= stdev_cutoff]
+
     logger.debug('Candidate indices: %s', str(candidate_inds))
     logger.debug('Candidate frequencies found: %s', str(freqs[candidate_inds]))
 
-    if len(candidate_inds) == 0: # handling if there are no candidate peaks found
+    if len(candidate_inds) == 0:  # handling if there are no candidate peaks found
         logger.info('No resonator frequencies found')
         if not instr_is_opx:
             vna.power(-10)
@@ -246,11 +260,15 @@ def find_freqs(
     
     if plot:
         fig, ax = plt.subplots(2, 1, figsize=(10, 6))
-        ax[0].plot(freqs, spline, color='blue')
-        ax[0].set_ylabel('Second derivative of spline')
+        ax[0].plot(freqs, proc_data, color='blue')
         ax[1].plot(freqs, phase, color='blue')
         ax[1].set_xlabel('Frequency (Hz)')
         ax[1].set_ylabel('Unwrapped phase')
+
+        if using_spline:
+            ax[0].set_ylabel('Second derivative of spline')
+        else:
+            ax[0].set_ylabel('Wavelet transform')
         plt.show()
 
     if abbrev_run:
