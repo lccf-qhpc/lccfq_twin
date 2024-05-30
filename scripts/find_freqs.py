@@ -135,12 +135,13 @@ def find_freqs(
         avg_num: int=20,
         num_points: int=1001,
         bandwidth: int=1000,
-        range_override: bool=False
+        range_override: bool=False,
+        abbrev_run: bool=True
         ) -> List[int]:
     """Function to find resonator frequencies. Wide sweep measurement is automatically queued, then based
     on largest fluctuations in unwrapped phase, performs narrower measurements around candidate frequencies.
     OPX measurements are limited to 400 MHz range to avoid mixer recalibration issues. VNA measurements are
-    limited to 1 GHz range for better performance. This can be overridden by setting range_override to True.
+    limited to 0.5 GHz range for better performance. This can be overridden by setting range_override to True.
     
     :param lower_freq: lower bound of wide sweep where resonators expected to be found
     :param upper_freq: upper bound of wide sweep
@@ -155,6 +156,7 @@ def find_freqs(
     :param num_points: number of points per repetition for VNA measurements
     :param bandwidth: bandwidth of VNA measurements
     :param range_override: boolean indicating whether to override the frequency range limits for VNA or OPX
+    :param abbrev_run: boolean indicating whether to perform an abbreviated run by skipping narrower sweeps
     :return: list of frequencies where resonators were identified"""
 
     freqs_list = []
@@ -164,14 +166,10 @@ def find_freqs(
         # Functionality for larger frequency ranges will remain in the code.
         if upper_freq-lower_freq > 400e6 and not range_override:
             logger.debug('Frequency range too large for single sweep')
-            raise Exception('Frequency range too large for single sweep. To avoid recalibrating mixers, use smaller range '
-                            'or set range_override to True.')
+            raise Exception('Frequency range too large for single sweep. To avoid recalibrating mixers, '
+                            'use range within 400 MHz or set range_override to True.')
     
         # TODO: is there a power setting for the OPX?
-        if upper_freq-lower_freq > 400e6:
-            logger.debug('Frequency range too large for single sweep')
-            raise Exception('Frequency range too large for single sweep. To avoid recalibrating mixers '
-                            ', use smaller range or set range_override to True.')
         qubit = params.active.qubit()
         lo_freqs = list(range(int(lower_freq-BUFFER), int(upper_freq), int(IF_RANGE-BUFFER)))
         lo_sweep = sweep_parameter(param_from_name(f'params.{qubit}.readout.LO'), lo_freqs)
@@ -185,9 +183,10 @@ def find_freqs(
         wide_magnitude = magnitude
         wide_phase = phase
     else:
-        if upper_freq-lower_freq > 1e9 and not range_override:
+        if upper_freq-lower_freq > 0.5e9 and not range_override:
             logger.debug('Frequency range too large for single sweep')
-            raise Exception('Frequency range too large for sweep. Please use a smaller range for best results.')
+            raise Exception('Frequency range too large for sweep. Please use a range within 500 MHz '
+                            ' or set range_override = True for best results.')
         original_pwr = vna.power()
         lo_freqs = None
         vna.fcenter((upper_freq+lower_freq)/2)
@@ -254,6 +253,12 @@ def find_freqs(
         ax[1].set_xlabel('Frequency (Hz)')
         ax[1].set_ylabel('Unwrapped phase')
         plt.show()
+
+    if abbrev_run:
+        freqs_list = [freqs[c] for c in candidate_inds]
+        if not instr_is_opx:
+            vna.power(original_pwr)
+        return freqs_list
 
     for f in freqs[candidate_inds]:
         logger.debug('Going into loop around frequency: %s', str(f))
