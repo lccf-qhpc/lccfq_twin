@@ -20,7 +20,6 @@ Assumptions:
  *There is a reference to a VNA, which should be active in the instrument server if measurements are from VNA
  *Assumes that the mixers are calibrated if measurements are from OPX
 """
-# TODO: update calibrate_mixer to work more reliably
 
 import logging
 from typing import Tuple, List, Dict, Union
@@ -38,12 +37,6 @@ from qcui_measurement.vna import vna, current_vna_trace
 
 logger = logging.getLogger(__name__)
 params = options.parameters
-
-# TODO: ensure there are no more necessary imports from my_experiment_setup
-# try:
-#     from my_experiment_setup import vna_measurement_defaults, vna_measurements
-# except ImportError:
-#     logger.debug('No VNA methods in my_experiment_setup')
 
 # buffer to prevent measuring over zero in IF
 BUFFER = 50e6
@@ -204,8 +197,7 @@ def find_freqs(
         vna.avg_num(avg_num)
         vna.num_points(num_points)
         vna.ifbw(bandwidth)
-        # TODO: ensure that vna measurement code is updated
-        # vna_measurement_defaults(fc=(upper_freq+lower_freq)/2, fs=(upper_freq-lower_freq)/2, pwr=pwr, avg=avg, pts=1001, bw=1000)
+
         sweep = once(current_vna_trace)
         data_loc, _ = run_measurement(sweep=sweep, name=msmt_name)
 
@@ -218,6 +210,8 @@ def find_freqs(
         proc_data = np.abs(spline-np.mean(spline))
     else:
         using_spline = False
+        # TODO: ensure 60 is a good number for this. I've found that a wavelet 1/100 to 1/20 the data
+        # length gives good results for smoothing data with wavelet transforms
         proc_data, _ = cwt(phase - np.mean(phase), scales=[int(len(freqs) / 60)], wavelet='mexh')
         
     peaks, properties = get_peaks(proc_data)
@@ -229,8 +223,6 @@ def find_freqs(
         duplicates_resolved = True
         argp = np.sort(np.argpartition(proc_data, -num_resonators)[-num_resonators:])
         candidate_devs_from_mean = {i: d for i, d in enumerate(devs_from_mean) if i in argp}
-        # restructure to better access candidate frequencies
-        # candidate_devs_from_mean = [d for i, d in enumerate(devs_from_mean) if i in argp]
         
         for i in range(len(argp) - 1):
             for j in range(i + 1, len(argp)):
@@ -284,7 +276,7 @@ def find_freqs(
         
         if instr_is_opx:
             param_from_name(f'params.{qubit}.readout.LO')(lower_freq - BUFFER)
-            # TODO: update this method to work more reliably
+            # TODO: update the below method to work more reliably
             # calibrate_mixer(MixerConfig) 
 
             sweep = pulsed_resonator_spec(start=BUFFER, stop=BUFFER+SPAN, step=STEP, num_reps=nreps, batchsize=nreps)
@@ -296,20 +288,19 @@ def find_freqs(
             vna.avg_num(avg_num)
             vna.num_points(num_points)
             vna.ifbw(bandwidth)
-            # TODO: ensure that vna measurement code is updated
-            # vna_measurement_defaults(fc=(upper_freq+lower_freq)/2, fs=(upper_freq-lower_freq)/2, pwr=0, avg=20, pts=1001, bw=1000)
+
             sweep = once(current_vna_trace)
             data_loc, _ = run_measurement(sweep=sweep, name=msmt_name)  
             vna.power(original_pwr)  
         
         freqs, magnitude, phase = read_data(data_loc.joinpath("data.ddh5"), instr_is_opx)
         
-        ud = [-m for m in magnitude] # inverting magnitude to find valleys, then extracting properties
+        ud = [-m for m in magnitude]  # inverting magnitude to find valleys, then extracting properties
         peaks, properties = get_peaks(ud)
         prominences = properties['prominences']
         max_ind = np.argmax(prominences)
 
-        freqs_list.append(freqs[peaks[max_ind]]) # finding the frequencies and widths corresponding to resonator
+        freqs_list.append(freqs[peaks[max_ind]])  # finding the frequencies and widths corresponding to resonator
 
     if plot:
         plt.figure(figsize=(10, 6))
