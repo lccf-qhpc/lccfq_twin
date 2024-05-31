@@ -216,8 +216,7 @@ def find_freqs(
         
     peaks, properties = get_peaks(proc_data)
     devs_from_mean = [(s - np.mean(proc_data)) / np.std(proc_data) for s in proc_data]
-    candidate_inds = [p for p, d in zip(argp, candidate_devs_from_mean.values()) if d >= stdev_cutoff]
-
+    
     duplicates = True  # handling if there are multiple data points that are all on the same peak
     while duplicates: 
         duplicates_resolved = True
@@ -240,6 +239,8 @@ def find_freqs(
                     break
                     
         if duplicates_resolved: duplicates = False
+
+    candidate_inds = [p for p, d in zip(argp, candidate_devs_from_mean.values()) if d >= stdev_cutoff]
 
     logger.debug('Candidate indices: %s', str(candidate_inds))
     logger.debug('Candidate frequencies found: %s', str(freqs[candidate_inds]))
