@@ -134,7 +134,7 @@ def find_freqs(
         bandwidth: int=1000,
         range_override: bool=False,
         abbrev_run: bool=True,
-        span: int=10e6
+        single_peak_span: int=10e6
         ) -> List[int]:
     """Function to find resonator frequencies. Wide sweep measurement is automatically queued, then based
     on largest fluctuations in unwrapped phase, identifies and returns candidate frequencies. If abbrev_run
@@ -158,10 +158,13 @@ def find_freqs(
     :param bandwidth: bandwidth of VNA measurements
     :param range_override: boolean indicating whether to override the frequency range limits for VNA or OPX
     :param abbrev_run: boolean indicating whether to perform an abbreviated run by skipping narrower sweeps
-    :param span: span within which multiple peaks are ignored and only largest peak is considered
+    :param single_peak_span: span within which multiple peaks are ignored and only largest peak is considered
     :return: list of frequencies where resonators were identified"""
 
     freqs_list = []
+
+    if lower_freq > upper_freq:
+        raise Exception('Lower frequency bound must be less than upper frequency bound')
 
     if instr_is_opx:
         num_points = int((upper_freq - lower_freq) / STEP)
@@ -236,7 +239,7 @@ def find_freqs(
         
         for i in range(len(argp) - 1):
             for j in range(i + 1, len(argp)):
-                if np.abs(freqs[argp[i]] - freqs[argp[j]]) < span:
+                if np.abs(freqs[argp[i]] - freqs[argp[j]]) < single_peak_span:
                     duplicates_resolved = False
 
                     if proc_data[argp[i]] >= proc_data[argp[j]]:
