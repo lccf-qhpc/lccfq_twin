@@ -45,11 +45,9 @@ IF_RANGE = 400e6
 # step size for OPX measurements
 STEP = 1e6
 # maximum width of responses you could see from one resonator
-SPAN = 20e6
+NARROW_SWEEP_SPAN = 20e6
 # cutoff for Q above which splines should be used, below which wavelet transforms should be used
 # this is determined by the width of the resonator response
-# TODO: this cutoff should be approximately correct, but should be tested
-Q_CUTOFF = 1e5
 
 def get_peaks(data: np.ndarray, prominence: float=0, width: float=0) -> Tuple[List[int], Dict[str, float]]:
     """Finds peaks of given array according to scipy find_peaks method
@@ -135,7 +133,8 @@ def find_freqs(
         num_points: int=1001,
         bandwidth: int=1000,
         range_override: bool=False,
-        abbrev_run: bool=True
+        abbrev_run: bool=True,
+        span: int=10e6
         ) -> List[int]:
     """Function to find resonator frequencies. Wide sweep measurement is automatically queued, then based
     on largest fluctuations in unwrapped phase, identifies and returns candidate frequencies. If abbrev_run
@@ -159,9 +158,17 @@ def find_freqs(
     :param bandwidth: bandwidth of VNA measurements
     :param range_override: boolean indicating whether to override the frequency range limits for VNA or OPX
     :param abbrev_run: boolean indicating whether to perform an abbreviated run by skipping narrower sweeps
+    :param span: span within which multiple peaks are ignored and only largest peak is considered
     :return: list of frequencies where resonators were identified"""
 
     freqs_list = []
+
+    if instr_is_opx:
+        num_points = int((upper_freq - lower_freq) / STEP)
+
+    center_freq = (upper_freq - lower_freq) / 2
+    freq_span = upper_freq - lower_freq
+    response_width = center_freq / quality_factor
 
     if instr_is_opx:
         # Prevent user from passing in frequency range over 400 MHz to avoid mixer recalibration issues.
@@ -203,16 +210,20 @@ def find_freqs(
 
         freqs, magnitude, phase = read_data(data_loc.joinpath("data.ddh5"), instr_is_opx)
 
-    if quality_factor >= Q_CUTOFF:
+    # TODO: verify that 1/4 of span is a good ratio
+    if response_width < freq_span / 4:
+        logger.info('Using splines')
         using_spline = True
         spline = CubicSpline(freqs, phase)
         spline = spline(freqs, 2)
         proc_data = np.abs(spline-np.mean(spline))
     else:
+        logger.info('Using wavelet transform')
         using_spline = False
-        # TODO: ensure 60 is a good number for this. I've found that a wavelet 1/100 to 1/20 the data
-        # length gives good results for smoothing data with wavelet transforms
-        proc_data, _ = cwt(phase - np.mean(phase), scales=[int(len(freqs) / 60)], wavelet='mexh')
+        response_width_pts = int(response_width / freq_span * num_points)
+        # TODO: ensure 1/5 is a good ratio for this
+        proc_data, _ = cwt(phase - np.mean(phase), scales=[int(response_width_pts / 5)], wavelet='mexh')
+        proc_data = proc_data[0]
         
     peaks, properties = get_peaks(proc_data)
     devs_from_mean = [(s - np.mean(proc_data)) / np.std(proc_data) for s in proc_data]
@@ -225,7 +236,7 @@ def find_freqs(
         
         for i in range(len(argp) - 1):
             for j in range(i + 1, len(argp)):
-                if np.abs(freqs[argp[i]] - freqs[argp[j]]) < SPAN:
+                if np.abs(freqs[argp[i]] - freqs[argp[j]]) < span:
                     duplicates_resolved = False
 
                     if proc_data[argp[i]] >= proc_data[argp[j]]:
@@ -272,19 +283,19 @@ def find_freqs(
 
     for f in freqs[candidate_inds]:
         logger.debug('Going into loop around frequency: %s', str(f))
-        lower_freq = f - SPAN
-        upper_freq = f + SPAN
+        lower_freq = f - NARROW_SWEEP_SPAN
+        upper_freq = f + NARROW_SWEEP_SPAN
         
         if instr_is_opx:
             param_from_name(f'params.{qubit}.readout.LO')(lower_freq - BUFFER)
             # TODO: update the below method to work more reliably
             # calibrate_mixer(MixerConfig) 
 
-            sweep = pulsed_resonator_spec(start=BUFFER, stop=BUFFER+SPAN, step=STEP, num_reps=nreps, batchsize=nreps)
+            sweep = pulsed_resonator_spec(start=BUFFER, stop=BUFFER+NARROW_SWEEP_SPAN, step=STEP, num_reps=nreps, batchsize=nreps)
             data_loc, _ = run_measurement(sweep=sweep, name=msmt_name)
         else:
             vna.fcenter((upper_freq+lower_freq)/2)
-            vna.fspan(SPAN)
+            vna.fspan(NARROW_SWEEP_SPAN)
             vna.power(pwr)
             vna.avg_num(avg_num)
             vna.num_points(num_points)
