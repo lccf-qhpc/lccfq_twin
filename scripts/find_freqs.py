@@ -49,7 +49,7 @@ SPAN = 20e6
 # cutoff for Q above which splines should be used, below which wavelet transforms should be used
 # this is determined by the width of the resonator response
 # TODO: this cutoff should be approximately correct, but should be tested
-Q_CUTOFF = 10e5
+Q_CUTOFF = 1e5
 
 def get_peaks(data: np.ndarray, prominence: float=0, width: float=0) -> Tuple[List[int], Dict[str, float]]:
     """Finds peaks of given array according to scipy find_peaks method
@@ -216,8 +216,7 @@ def find_freqs(
         
     peaks, properties = get_peaks(proc_data)
     devs_from_mean = [(s - np.mean(proc_data)) / np.std(proc_data) for s in proc_data]
-    candidate_inds = [p for p, d in zip(argp, candidate_devs_from_mean.values()) if d >= stdev_cutoff]
-
+    
     duplicates = True  # handling if there are multiple data points that are all on the same peak
     while duplicates: 
         duplicates_resolved = True
@@ -240,6 +239,8 @@ def find_freqs(
                     break
                     
         if duplicates_resolved: duplicates = False
+
+    candidate_inds = [p for p, d in zip(argp, candidate_devs_from_mean.values()) if d >= stdev_cutoff]
 
     logger.debug('Candidate indices: %s', str(candidate_inds))
     logger.debug('Candidate frequencies found: %s', str(freqs[candidate_inds]))
