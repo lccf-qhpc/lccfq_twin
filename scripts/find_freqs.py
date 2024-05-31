@@ -44,7 +44,7 @@ BUFFER = 50e6
 IF_RANGE = 400e6
 # step size for OPX measurements
 STEP = 1e6
-# maximum width of responses you could see from one resonator
+# width of narrow sweeps around candidate frequencies
 NARROW_SWEEP_SPAN = 20e6
 # cutoff for Q above which splines should be used, below which wavelet transforms should be used
 # this is determined by the width of the resonator response
@@ -134,7 +134,7 @@ def find_freqs(
         bandwidth: int=1000,
         range_override: bool=False,
         abbrev_run: bool=True,
-        single_peak_span: int=10e6
+        single_peak_span: int=20e6
         ) -> List[int]:
     """Function to find resonator frequencies. Wide sweep measurement is automatically queued, then based
     on largest fluctuations in unwrapped phase, identifies and returns candidate frequencies. If abbrev_run
