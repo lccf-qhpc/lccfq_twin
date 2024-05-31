@@ -49,7 +49,7 @@ SPAN = 20e6
 # cutoff for Q above which splines should be used, below which wavelet transforms should be used
 # this is determined by the width of the resonator response
 # TODO: this cutoff should be approximately correct, but should be tested
-Q_CUTOFF = 10e5
+Q_CUTOFF = 1e5
 
 def get_peaks(data: np.ndarray, prominence: float=0, width: float=0) -> Tuple[List[int], Dict[str, float]]:
     """Finds peaks of given array according to scipy find_peaks method
