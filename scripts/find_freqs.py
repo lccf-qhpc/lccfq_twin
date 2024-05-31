@@ -164,6 +164,13 @@ def find_freqs(
     freqs_list = []
 
     if instr_is_opx:
+        num_points = int((upper_freq - lower_freq) / STEP)
+
+    center_freq = (upper_freq - lower_freq) / 2
+    freq_span = upper_freq - lower_freq
+    response_width = center_freq / quality_factor
+
+    if instr_is_opx:
         # Prevent user from passing in frequency range over 400 MHz to avoid mixer recalibration issues.
         # Functionality for larger frequency ranges will remain in the code.
         if upper_freq-lower_freq > 400e6 and not range_override:
@@ -203,16 +210,20 @@ def find_freqs(
 
         freqs, magnitude, phase = read_data(data_loc.joinpath("data.ddh5"), instr_is_opx)
 
-    if quality_factor >= Q_CUTOFF:
+    # TODO: verify that 1/4 of span is a good ratio
+    if response_width < freq_span / 4:
+        logger.info('Using splines')
         using_spline = True
         spline = CubicSpline(freqs, phase)
         spline = spline(freqs, 2)
         proc_data = np.abs(spline-np.mean(spline))
     else:
+        logger.info('Using wavelet transform')
         using_spline = False
-        # TODO: ensure 60 is a good number for this. I've found that a wavelet 1/100 to 1/20 the data
-        # length gives good results for smoothing data with wavelet transforms
-        proc_data, _ = cwt(phase - np.mean(phase), scales=[int(len(freqs) / 60)], wavelet='mexh')
+        response_width_pts = int(response_width / freq_span * num_points)
+        # TODO: ensure 1/5 is a good ratio for this
+        proc_data, _ = cwt(phase - np.mean(phase), scales=[int(response_width_pts / 5)], wavelet='mexh')
+        proc_data = proc_data[0]
         
     peaks, properties = get_peaks(proc_data)
     devs_from_mean = [(s - np.mean(proc_data)) / np.std(proc_data) for s in proc_data]
