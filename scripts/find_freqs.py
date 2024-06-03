@@ -1,23 +1,48 @@
 """
 find_freqs.py: routine to find resonant frequencies in dispersive readout
 
-Function assumes an active parameter manager. A wide sweep is performed
-over bounds passed to the function. The data is processed and interpolating spline of unwrapped
-phase is computed. The second derivative of the spline shows the largest deviations.
-The largest n (number of resonators) deviations from the mean in the spline which
-are also greater than some standard dev. cutoff are taken as candidate frequencies.
-Narrower sweeps are then performed over ~20MHz around the candidate frequencies and
-spline is recalculated for these measurements. The resulting largest variations in
-spline are taken to be the resonant frequency for each zoomed in sweep.
+Function assumes an active parameter manager. A wide sweep is performed over
+bounds passed to the function. In the `read_data` function, the data is
+preprocessed and the phase data is unwrapped. Depending on the quality factor
+of the resonator, either a wavelet transform or spline of the phase response
+is computed. Splines are generally used for higher Q resonators, wavelet
+transforms for lower Q. In the case of splines, the second derivative of the
+spline is taken to find the largest fluctuations in the phase response.
+When wavelet transforms are used, the width of the wavelet being convolved is
+chosen to best capture the general shape of the phase response.
+
+To prevent multiple datapoints on the same peak being considered as separate
+resonators, the function will only consider the largest peak within a certain
+frequency range, set with the `single_peak_span` parameter (default 20 MHz).
+
+The function will look for n resonators, given by the `num_resonators`
+parameter. The largest n peaks in the phase response with standard deviation
+above the `stdev_cutoff` parameter (default is 0 MHz) are considered candidate
+frequencies. If an abbreviated run is desired, the `abbrev_run` parameter can
+be set to True. In this case, the function will return only the candidate
+frequencies found in the wide sweep. If a more thorough search is desired, the
+function will perform narrower sweeps of width `NARROW_SWEEP_SPAN` (default 20
+MHz) around each of the candidate frequencies found in the wide sweep. The
+function will return the unique frequencies found in the narrower sweeps.
+
+If the data is from the OPX, the function will prevent the user from passing
+in a frequency range over 400 MHz to avoid mixer recalibration. If the data is
+from the VNA, the function will prevent the user from passing in a frequency
+range over 500 MHz for better performance. These limits can be overridden by
+setting the `range_override` parameter to True. If the `plot` parameter is
+set to True, the function will plot the post-processed data.
 
 Assumptions:
- *There will be an instance of the parameter manager called params, instantiated in my_experiment_setup
- *Parameter manager assumed to have, at minimum, parameters `params.qubit.readout.LO` (GHz),
-`params.qubit.readout.IF` (MHz), and `params.active_qubit`
+ *There will be an instance of the parameter manager called params,
+ instantiated in my_experiment_setup
+ *Parameter manager assumed to have, at minimum, parameters
+ `params.qubit.readout.LO` (GHz), `params.qubit.readout.IF` (MHz),
+ and `params.active_qubit`
  *If data is from OPX, names of fields assumed to be ssb_frequency and signal
- *If data is from VNA, names of fields assumed to be frequency and trace. Both of these
- conventions are set in the `data_names` function.
- *There is a reference to a VNA, which should be active in the instrument server if measurements are from VNA
+ *If data is from VNA, names of fields assumed to be frequency and trace. Both
+ of these conventions are set in the `data_names` function.
+ *There is a reference to a VNA, which should be active in the instrument
+ server if measurements are from VNA
  *Assumes that the mixers are calibrated if measurements are from OPX
 """
 
@@ -46,8 +71,6 @@ IF_RANGE = 400e6
 STEP = 1e6
 # width of narrow sweeps around candidate frequencies
 NARROW_SWEEP_SPAN = 20e6
-# cutoff for Q above which splines should be used, below which wavelet transforms should be used
-# this is determined by the width of the resonator response
 
 def get_peaks(data: np.ndarray, prominence: float=0, width: float=0) -> Tuple[List[int], Dict[str, float]]:
     """Finds peaks of given array according to scipy find_peaks method
@@ -163,7 +186,7 @@ def find_freqs(
 
     freqs_list = []
 
-    if lower_freq > upper_freq:
+    if lower_freq >= upper_freq:
         raise Exception('Lower frequency bound must be less than upper frequency bound')
 
     if instr_is_opx:
@@ -213,7 +236,7 @@ def find_freqs(
 
         freqs, magnitude, phase = read_data(data_loc.joinpath("data.ddh5"), instr_is_opx)
 
-    # TODO: verify that 1/4 of span is a good ratio
+    # TODO: verify that 1/4 of span is a good ratio for width of phase response
     if response_width < freq_span / 4:
         logger.info('Using splines')
         using_spline = True
@@ -224,7 +247,7 @@ def find_freqs(
         logger.info('Using wavelet transform')
         using_spline = False
         response_width_pts = int(response_width / freq_span * num_points)
-        # TODO: ensure 1/5 is a good ratio for this
+        # TODO: ensure 1/5 of response width is a good ratio for wavelet width
         proc_data, _ = cwt(phase - np.mean(phase), scales=[int(response_width_pts / 5)], wavelet='mexh')
         proc_data = proc_data[0]
         
