@@ -21,7 +21,7 @@ def watts_to_dBm(watts: float) -> float:
     return 10 * np.log10(watts) + 30
 
 
-# TODO: currently using assumption that attenuation has negligible associated noise
+# TODO: currently using assumption that attenuation has negligible associated noise (or this noise can be wrapped into amplification)
 class Attenuator:
     '''Attenuator class that will attenuate a given input signal. Attenuation value is given in dBm.
 
@@ -35,7 +35,7 @@ class Attenuator:
         pwr_f = pwr_i - self.attenuation # calculating power of output signal
         signal.amp = np.sqrt(dBm_to_watts(pwr_f) * tline_resistance) # converting to voltage of output signal
 
-
+# TODO: calculate added noise in terms of photon number
 class Amplifier:
     '''Amplifier class that will amplify a given input signal. Gain value is given in dBm.
     
