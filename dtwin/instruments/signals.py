@@ -5,7 +5,7 @@ __copyright__   = "Copyright 2024, University of Illinois Urbana-Champaign"
 
 import numpy as np
 from dtwin.instruments.pulses import Pulse
-# TODO: once refactored, uncommend line below and delete the line after
+# TODO: once refactored, uncomment line below and delete the line after
 # from dtwin.specs.constants import tl_resistance
 
 # resistance of transmission line
@@ -21,26 +21,38 @@ def watts_to_dBm(watts: float) -> float:
     return 10 * np.log10(watts) + 30
 
 
+# TODO: currently using assumption that attenuation has negligible associated noise
 class Attenuator:
-    '''Attenuator class that will attenuate a given input signal. Attenuation value is given in dBm.'''
+    '''Attenuator class that will attenuate a given input signal. Attenuation value is given in dBm.
+
+    :param attenuation: attenuation value in dBm'''
     def __init__(self, attenuation: float):
         self.attenuation = attenuation
 
-    def apply(self, signal: Pulse) -> Pulse:
+    def apply(self, signal: Pulse):
         '''Attenuates the input signal'''
-        attenuation_watts = dBm_to_watts(self.attenuation)
-        return signal * attenuation_watts
+        pwr_i = watts_to_dBm(signal.amp**2 / tline_resistance) # converting power of input signal to dBm
+        pwr_f = pwr_i - self.attenuation # calculating power of output signal
+        signal.amp = np.sqrt(dBm_to_watts(pwr_f) * tline_resistance) # converting to voltage of output signal
 
 
 class Amplifier:
-    '''Amplifier class that will amplify a given input signal. Gain value is given in dBm.'''
-    def __init__(self, gain: float):
+    '''Amplifier class that will amplify a given input signal. Gain value is given in dBm.
+    
+    :param gain: gain value in dBm
+    :param noise: noise value in dBm (default 0.0)'''
+    def __init__(self, gain: float, noise: float = 0.0):
         self.gain = gain
+        self.noise = noise
 
-    def apply(self, signal: Pulse) -> Pulse:
+    def apply(self, signal: Pulse):
         '''Amplifies the input signal'''
-        gain_watts = dBm_to_watts(self.gain)
-        return signal * gain_watts
+        pwr_i = watts_to_dBm(signal.amp**2 / tline_resistance) # converting power of input signal to dBm
+        pwr_f = pwr_i + self.gain
+        signal.amp = np.sqrt(dBm_to_watts(pwr_f) * tline_resistance) # converting to voltage of output signal
+        
+        signal.inphase += np.random.normal(0, self.noise, len(signal.inphase)) # adding noise to in-phase signal
+        signal.quadrature += np.random.normal(0, self.noise, len(signal.quadrature)) # adding noise to quadrature signal
 
 
 class IQMixer:
