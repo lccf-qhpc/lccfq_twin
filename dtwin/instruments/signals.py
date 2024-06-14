@@ -45,6 +45,11 @@ class Amplifier:
         self.gain = gain
         self.noise = noise
 
+        if noise < 0:
+            raise ValueError('Noise value must be non-negative')
+        if noise == 0.0:
+            print('Warning: no noise added to signal')
+
     def apply(self, signal: Pulse):
         '''Amplifies the input signal'''
         pwr_i = watts_to_dBm(signal.amp**2 / tline_resistance) # converting power of input signal to dBm
