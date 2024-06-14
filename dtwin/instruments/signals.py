@@ -5,7 +5,7 @@ __copyright__   = "Copyright 2024, University of Illinois Urbana-Champaign"
 
 import numpy as np
 from dtwin.instruments.pulses import Pulse
-# TODO: once refactored, uncomment line below and delete the line after
+# TODO: would like to add a module to store constants in specs. could also be in device config file
 # from dtwin.specs.constants import tl_resistance
 
 # resistance of transmission line
