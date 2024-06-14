@@ -35,7 +35,7 @@ class Attenuator:
         pwr_f = pwr_i - self.attenuation # calculating power of output signal
         signal.amp = np.sqrt(dBm_to_watts(pwr_f) * tline_resistance) # converting to voltage of output signal
 
-# TODO: calculate added noise in terms of photon number
+# TODO: calculate added noise in terms of photon number (Steck chapter 12 eq 12.123)
 class Amplifier:
     '''Amplifier class that will amplify a given input signal. Gain value is given in dBm.
     
