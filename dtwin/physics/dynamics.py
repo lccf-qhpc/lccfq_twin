@@ -9,7 +9,7 @@ from scipy.constants import hbar, k
 from dtwin.physics.base import AbstractQuantumDevice
 from dtwin.system.exceptions import QuantumDynamicsException
 from qutip import (qeye, tensor, coherent , general_stochastic, ket2dm, smesolve, mesolve, operator_to_vector,
-                   lindblad_dissipator, liouvillian, parallel_map, spre, spost, expect, Qobj)
+                   lindblad_dissipator, liouvillian, parallel_map, spre, spost, expect, Qobj, destroy)
 from qutip.solver import Result
 
 
@@ -40,9 +40,11 @@ class Dynamics:
 
         # QuTiP structures to re-utilize
         self.__a = None
+        self.__n = None
         self.__x = None
         self.__y = None
         self.__cops = None
+        self.__scops = None
         self.__eops = None
 
         # Superoperators
@@ -249,15 +251,21 @@ class Dynamics:
         self.__rho_0 = coherent(ndim_r + ndim_t, np.sqrt(self.__eval_rho_0), method='analytic')
 
         # Adjusted operator from resonator
-        op = self.__device.get_ops['resonator']
-        self.__a = tensor(op, qeye(ndim_t))
+        op_r = self.__device.get_ops['resonator']
+        self.__a = tensor(op_r, qeye(ndim_t))
+
+        # FIXME: want to implement collapse operators for the transmon.
+        # Seems like scqubits doesn't implement these explicitly
+        op_t = self.__device.get_ops['transmon']
+        self.__n = tensor(qeye(ndim_r), op_t)
 
         # Operators in quadrature terms
         self.__x = self.__a + self.__a.dag()
         self.__y = -1.0j*(self.__a - self.__a.dag())
 
         # Collapse operators and expectation of operators
-        self.__cops = [
+        self.__cops = [tensor(destroy(ndim_r), destroy(ndim_t).dagger), tensor(destroy(ndim_r).dagger, destroy(ndim_t))]
+        self.__scops = [
             np.sqrt(self.__decay_rate * (1 + self.__avg_nth)) * self.__a,
             np.sqrt(self.__decay_rate * self.__avg_nth) * self.__a.dag()
         ]
@@ -292,6 +300,7 @@ class Dynamics:
             ket2dm(self.__rho_0),
             self.__timespan,
             self.__cops,
+            self.__scops,
             self.__eops,
             ntraj=1,
             heterodyne=True,
