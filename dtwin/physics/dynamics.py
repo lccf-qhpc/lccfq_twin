@@ -8,8 +8,8 @@ from typing import Dict
 from scipy.constants import hbar, k
 from dtwin.physics.base import AbstractQuantumDevice
 from dtwin.system.exceptions import QuantumDynamicsException
-from qutip import (qeye, tensor, coherent , general_stochastic, ket2dm, smesolve, mesolve,
-                   lindblad_dissipator, liouvillian, parallel_map, spre, spost, expect)
+from qutip import (qeye, tensor, coherent , general_stochastic, ket2dm, smesolve, mesolve, operator_to_vector,
+                   lindblad_dissipator, liouvillian, parallel_map, spre, spost, expect, Qobj)
 from qutip.solver import Result
 
 
@@ -210,6 +210,7 @@ class Dynamics:
         # Setup drift function
         __D1 = self.__L + self.__D
 
+        # In functions below, state assumed to be vectorized density matrix
         def d1(t, state):
             return __D1 * state
 
@@ -218,10 +219,10 @@ class Dynamics:
         __D22 = spre(self.__cops[0]) + spost(self.__cops[0].dag())
 
         def d2(t, state):
-            exp_1 = expect(__D21.data, state, False)
+            exp_1 = expect(Qobj(__D21.full()), Qobj(state.full()))
             drho_1 = __D21*state - exp_1*state
 
-            exp_2 = expect(__D22.data, state, False)
+            exp_2 = expect(Qobj(__D22.full()), Qobj(state.full()))
             drho_2 = __D22 * state - exp_2 * state
 
             return np.vstack([1.0 / np.sqrt(2) * drho_1, -1.0j / np.sqrt(2) * drho_2])
@@ -277,26 +278,45 @@ class Dynamics:
         """
         if self.__device is None:
             raise QuantumDynamicsException('Quantum device not configured.')
-
-        return general_stochastic(
+        
+        if self.__timespan is None:
+            raise QuantumDynamicsException('Timespan not configured.')
+        
+        options = {
+            'method': self.__solver,
+            'store_final_state': True,
+        }
+        
+        return smesolve(
+            self.__device.get_dressed_H(),
             ket2dm(self.__rho_0),
             self.__timespan,
-            self.__langevin['d1'],
-            self.__langevin['d2'],
-            e_ops=self.__eops,
-            len_d2=2,
+            self.__cops,
+            self.__eops,
             ntraj=1,
-            nsubsteps=self.__sub_samples,
-            solver=self.__solver,
-            # We use these coefficients as an approximation to a much more complicated Lindblad equation for the
-            # general case.
-            #
-            # See Eq. 46 in:
-            #
-            # Isar, A., Sandulescu, A. and Scheid, W., 2003. Lindblad master equation for the damped harmonic oscillator
-            # with deformed dissipation. Physica A: Statistical Mechanics and its Applications, 322, pp.233-246.
-            dW_factors=[np.sqrt(self.__decay_rate/2), np.sqrt(self.__decay_rate/2)],
-            m_ops=[spre(self.__x), spre(self.__y)],
-            store_measurements=True,
-            map_func=parallel_map
+            heterodyne=True,
+            options = options
         )
+
+        # return general_stochastic(
+        #     ket2dm(self.__rho_0),
+        #     self.__timespan,
+        #     self.__langevin['d1'],
+        #     self.__langevin['d2'],
+        #     e_ops=self.__eops,
+        #     len_d2=2,
+        #     ntraj=1,
+        #     nsubsteps=self.__sub_samples,
+        #     solver=self.__solver,
+        #     # We use these coefficients as an approximation to a much more complicated Lindblad equation for the
+        #     # general case.
+        #     #
+        #     # See Eq. 46 in:
+        #     #
+        #     # Isar, A., Sandulescu, A. and Scheid, W., 2003. Lindblad master equation for the damped harmonic oscillator
+        #     # with deformed dissipation. Physica A: Statistical Mechanics and its Applications, 322, pp.233-246.
+        #     dW_factors=[np.sqrt(self.__decay_rate/2), np.sqrt(self.__decay_rate/2)],
+        #     m_ops=[spre(self.__x), spre(self.__y)],
+        #     store_measurements=True,
+        #     map_func=parallel_map
+        # )
