@@ -112,7 +112,7 @@ class TLineTransmonDevice(AbstractQuantumDevice):
         """
 
         ops = {
-            'resonator': self.system['resonator'].creation_operator(),
+            'resonator': self.system['resonator'].annihilation_operator(),
             'transmon': self.system['transmon'].n_operator()
         }
 
