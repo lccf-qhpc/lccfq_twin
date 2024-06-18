@@ -255,7 +255,7 @@ class Dynamics:
         self.__a = tensor(op_r, qeye(ndim_t))
 
         # FIXME: want to implement collapse operators for the transmon.
-        # Seems like scqubits doesn't implement these explicitly
+        # Seems like scqubits doesn't implement these explicitly, so using generic ladder operators
         op_t = self.__device.get_ops['transmon']
         self.__n = tensor(qeye(ndim_r), op_t)
 
