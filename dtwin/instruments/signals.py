@@ -4,6 +4,7 @@ __author__      = "Oliver Wolff, Santiago Nunez-Corrales, Samihr Hermes"
 __copyright__   = "Copyright 2024, University of Illinois Urbana-Champaign"
 
 import numpy as np
+import warnings
 from dtwin.instruments.pulses import Pulse
 # TODO: would like to add a module to store constants in specs. could also be in device config file
 # from dtwin.specs.constants import tl_resistance
@@ -35,6 +36,7 @@ class Attenuator:
         pwr_f = pwr_i - self.attenuation # calculating power of output signal
         signal.amp = np.sqrt(dBm_to_watts(pwr_f) * tline_resistance) # converting to voltage of output signal
 
+
 # TODO: calculate added noise in terms of photon number (Steck chapter 12 eq 12.123)
 class Amplifier:
     '''Amplifier class that will amplify a given input signal. Gain value is given in dBm.
@@ -47,8 +49,8 @@ class Amplifier:
 
         if noise < 0:
             raise ValueError('Noise value must be non-negative')
-        if noise == 0.0:
-            print('Warning: no noise added to signal')
+        elif noise == 0.0:
+            warnings.warn('No noise value given, noise will be zero', UserWarning)
 
     def apply(self, signal: Pulse):
         '''Amplifies the input signal'''
