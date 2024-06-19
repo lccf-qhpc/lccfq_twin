@@ -9,11 +9,8 @@ from abc import abstractmethod
 from scipy.constants import k
 from dtwin.instruments.pulses import Pulse
 
-# TODO: would like to add a module to store constants in specs. could also be in device config file
-# from dtwin.specs.constants import tl_resistance
-
 # impedance of transmission line in ohms
-impedance = 50
+IMPEDANCE = 50
 
 def dBm_to_watts(dBm: float) -> float:
     '''Converts dBm to watts'''
@@ -75,9 +72,9 @@ class Attenuator(SignalProcessor):
 
     def apply(self, signal: Pulse) -> None:
         '''Attenuates the input signal'''
-        pwr_i = watts_to_dBm(signal.amp**2 / impedance) # converting power of input signal to dBm
+        pwr_i = watts_to_dBm(signal.amp**2 / IMPEDANCE) # converting power of input signal to dBm
         pwr_f = pwr_i - self.attenuation # calculating power of output signal
-        signal.amp = np.sqrt(dBm_to_watts(pwr_f) * impedance) # converting to voltage of output signal
+        signal.amp = np.sqrt(dBm_to_watts(pwr_f) * IMPEDANCE) # converting to voltage of output signal
 
 
 # TODO: calculate added noise in terms of photon number (Steck chapter 12 eq 12.123)
@@ -96,9 +93,9 @@ class Amplifier(SignalProcessor):
 
     def apply(self, signal: Pulse):
         '''Amplifies the input signal'''
-        pwr_i = watts_to_dBm(signal.amp**2 / impedance) # converting power of input signal to dBm
+        pwr_i = watts_to_dBm(signal.amp**2 / IMPEDANCE) # converting power of input signal to dBm
         pwr_f = pwr_i + self.gain # calculating power of output signal
-        signal.amp = np.sqrt(dBm_to_watts(pwr_f) * impedance) # converting to voltage of output signal
+        signal.amp = np.sqrt(dBm_to_watts(pwr_f) * IMPEDANCE) # converting to voltage of output signal
 
         noise_pwr = k * self.noise_temp * self.bandwidth # calculating noise power
         
