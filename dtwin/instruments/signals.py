@@ -43,7 +43,9 @@ class SignalProcessor:
     
     @staticmethod
     def create(type: str, **kwargs) -> 'SignalProcessor':
-        '''Factory method to create a signal processor
+        '''Factory method to create a signal processor.
+        If creating amplifier: gain, noise_temp, bandwidth are required.
+        If creating attenuator: atteunation is required.
         
         :param type: type of signal processor'''
         processor_type = {
@@ -65,7 +67,7 @@ class SignalProcessor:
 class Attenuator(SignalProcessor):
     '''Attenuator class that will attenuate a given input signal. Attenuation value is given in dBm.
 
-    :param attenuation: attenuation value in dBm'''
+    :param attenuation: attenuation value in dB'''
     def __init__(self, attenuation: float) -> None:
         super().__init__()
         self.type = ProcessorType.ATTENUATOR
@@ -82,7 +84,7 @@ class Attenuator(SignalProcessor):
 class Amplifier(SignalProcessor):
     '''Amplifier class that will amplify a given input signal. Gain value is given in dBm.
     
-    :param gain: gain value in dBm
+    :param gain: gain value in dB
     :param noise_temp: noise temperature spec in Kelvin
     :param bandwidth: bandwidth of the amplifier in Hz'''
     def __init__(self, gain: float, noise_temp: float, bandwidth: float):
@@ -95,7 +97,7 @@ class Amplifier(SignalProcessor):
     def apply(self, signal: Pulse):
         '''Amplifies the input signal'''
         pwr_i = watts_to_dBm(signal.amp**2 / impedance) # converting power of input signal to dBm
-        pwr_f = pwr_i + self.gain
+        pwr_f = pwr_i + self.gain # calculating power of output signal
         signal.amp = np.sqrt(dBm_to_watts(pwr_f) * impedance) # converting to voltage of output signal
 
         noise_pwr = k * self.noise_temp * self.bandwidth # calculating noise power
@@ -106,11 +108,3 @@ class Amplifier(SignalProcessor):
 
 class IQMixer:
     pass
-
-
-processor_type = {
-    'attenuator': Attenuator,
-    'amplifier': Amplifier,
-    'iqmixer': IQMixer
-}
-
