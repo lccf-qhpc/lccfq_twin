@@ -8,7 +8,7 @@ from typing import Dict
 from scipy.constants import hbar, k
 from dtwin.physics.base import AbstractQuantumDevice
 from dtwin.system.exceptions import QuantumDynamicsException
-from qutip import (qeye, tensor, coherent , general_stochastic, ket2dm, smesolve, mesolve, operator_to_vector,
+from qutip import (qeye, tensor, coherent , ket2dm, smesolve, mesolve, operator_to_vector,
                    lindblad_dissipator, liouvillian, parallel_map, spre, spost, expect, Qobj, destroy)
 from qutip.solver import Result
 
@@ -216,7 +216,7 @@ class Dynamics:
         def d1(t, state):
             return __D1 * state
 
-        # Setup diffusion function
+        # Setup diffusion function (for heterodyne detection)
         __D21 = spre(self.__cops[0]) + spost(self.__cops[0].dag())
         __D22 = spre(self.__cops[0]) + spost(self.__cops[0].dag())
 
@@ -256,8 +256,8 @@ class Dynamics:
 
         # FIXME: want to implement collapse operators for the transmon.
         # Seems like scqubits doesn't implement these explicitly, so using generic ladder operators
-        op_t = self.__device.get_ops['transmon']
-        self.__n = tensor(qeye(ndim_r), op_t)
+        # op_t = self.__device.get_ops['transmon']
+        # self.__n = tensor(qeye(ndim_r), op_t)
 
         # Operators in quadrature terms
         self.__x = self.__a + self.__a.dag()
@@ -265,6 +265,7 @@ class Dynamics:
 
         # Collapse operators and expectation of operators
         self.__cops = [tensor(destroy(ndim_r), destroy(ndim_t).dagger), tensor(destroy(ndim_r).dagger, destroy(ndim_t))]
+        # TODO: add qubit coupling to bath terms
         self.__scops = [
             np.sqrt(self.__decay_rate * (1 + self.__avg_nth)) * self.__a,
             np.sqrt(self.__decay_rate * self.__avg_nth) * self.__a.dag()
@@ -293,6 +294,8 @@ class Dynamics:
         options = {
             'method': self.__solver,
             'store_final_state': True,
+            'map': 'parallel',
+            'dt': self.__timespan[-1]/len(self.__timespan)
         }
         
         return smesolve(
