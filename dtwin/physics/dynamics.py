@@ -296,7 +296,7 @@ class Dynamics:
             'method': self.__solver,
             'store_final_state': True,
             'map': 'parallel',
-            'dt': self.__timespan[-1]/len(self.__timespan)
+            'dt': self.__timespan[-1] / len(self.__timespan)
         }
         
         return smesolve(
