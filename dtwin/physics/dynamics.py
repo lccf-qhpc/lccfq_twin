@@ -252,8 +252,8 @@ class Dynamics:
         self.__rho_0 = coherent(ndim_r + ndim_t, np.sqrt(self.__eval_rho_0), method='analytic')
 
         # Adjusted operator from resonator
-        op_r = Qobj(self.__device.get_ops['resonator'])
-        self.__a = tensor(op_r, qeye(ndim_t))
+        op = Qobj(self.__device.get_ops['resonator'])
+        self.__a = tensor(op, qeye(ndim_t))
         self.__sigmam = tensor(qeye(ndim_r), destroy(ndim_t))
 
         # FIXME: want to implement collapse operators for the transmon.
