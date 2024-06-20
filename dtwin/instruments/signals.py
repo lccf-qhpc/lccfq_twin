@@ -78,7 +78,6 @@ class Attenuator(SignalProcessor):
         signal.amp = np.sqrt(dBm_to_watts(pwr_f) * IMPEDANCE) # converting to voltage of output signal
 
 
-# TODO: calculate added noise in terms of photon number (Steck chapter 12 eq 12.123)
 class Amplifier(SignalProcessor):
     '''Amplifier class that will amplify a given input signal. Gain value is given in dBm.
     
@@ -104,5 +103,6 @@ class Amplifier(SignalProcessor):
         signal.quadrature += np.random.normal(0, np.sqrt(noise_pwr), len(signal.quadrature)) # adding noise to quadrature signal
 
 
+# TODO: Implement class
 class IQMixer:
     pass
