@@ -270,8 +270,6 @@ class Dynamics:
         self.__scops = [
             np.sqrt(self.__decay_rate * (1 + self.__avg_nth)) * self.__a,
             np.sqrt(self.__decay_rate * self.__avg_nth) * self.__a.dag(),
-            np.sqrt(self.__decay_rate * (1 + self.__avg_nth)) * self.__sigmam,
-            np.sqrt(self.__decay_rate * self.__avg_nth) * self.__sigmam.dag()
         ]
         self.__eops = [self.__a.dag() * self.__a, self.__x, self.__y]
 
