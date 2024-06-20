@@ -10,6 +10,7 @@ from scipy.constants import k
 from dtwin.instruments.pulses import Pulse
 
 # impedance of transmission line in ohms
+# TODO: add all parameters to config
 IMPEDANCE = 50
 
 def dBm_to_watts(dBm: float) -> float:
