@@ -41,6 +41,7 @@ class Dynamics:
         # QuTiP structures to re-utilize
         self.__a = None
         self.__n = None
+        self.__sigmam = None
         self.__x = None
         self.__y = None
         self.__cops = None
@@ -253,6 +254,7 @@ class Dynamics:
         # Adjusted operator from resonator
         op_r = self.__device.get_ops['resonator']
         self.__a = tensor(op_r, qeye(ndim_t))
+        self.__sigmam = tensor(qeye(ndim_r), destroy(ndim_t))
 
         # FIXME: want to implement collapse operators for the transmon.
         # Seems like scqubits doesn't implement these explicitly, so using generic ladder operators
@@ -265,10 +267,11 @@ class Dynamics:
 
         # Collapse operators and expectation of operators
         self.__cops = [tensor(destroy(ndim_r), destroy(ndim_t).dagger), tensor(destroy(ndim_r).dagger, destroy(ndim_t))]
-        # TODO: add qubit coupling to bath terms
         self.__scops = [
             np.sqrt(self.__decay_rate * (1 + self.__avg_nth)) * self.__a,
-            np.sqrt(self.__decay_rate * self.__avg_nth) * self.__a.dag()
+            np.sqrt(self.__decay_rate * self.__avg_nth) * self.__a.dag(),
+            np.sqrt(self.__decay_rate * (1 + self.__avg_nth)) * self.__sigmam,
+            np.sqrt(self.__decay_rate * self.__avg_nth) * self.__sigmam.dag()
         ]
         self.__eops = [self.__a.dag() * self.__a, self.__x, self.__y]
 
