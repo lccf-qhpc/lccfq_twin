@@ -8,8 +8,8 @@ from typing import Dict
 from scipy.constants import hbar, k
 from dtwin.physics.base import AbstractQuantumDevice
 from dtwin.system.exceptions import QuantumDynamicsException
-from qutip import (qeye, tensor, coherent , ket2dm, smesolve, mesolve, operator_to_vector,
-                   lindblad_dissipator, liouvillian, parallel_map, spre, spost, expect, Qobj, destroy)
+from qutip import (qeye, tensor, coherent , ket2dm, smesolve, lindblad_dissipator,
+                   liouvillian, parallel_map, spre, spost, expect, Qobj, destroy)
 from qutip.solver import Result
 
 
@@ -252,13 +252,13 @@ class Dynamics:
         self.__rho_0 = coherent(ndim_r + ndim_t, np.sqrt(self.__eval_rho_0), method='analytic')
 
         # Adjusted operator from resonator
-        op_r = self.__device.get_ops['resonator']
+        op_r = Qobj(self.__device.get_ops['resonator'])
         self.__a = tensor(op_r, qeye(ndim_t))
         self.__sigmam = tensor(qeye(ndim_r), destroy(ndim_t))
 
         # FIXME: want to implement collapse operators for the transmon.
         # Seems like scqubits doesn't implement these explicitly, so using generic ladder operators
-        # op_t = self.__device.get_ops['transmon']
+        # op_t = Qobj(self.__device.get_ops['transmon'])
         # self.__n = tensor(qeye(ndim_r), op_t)
 
         # Operators in quadrature terms
