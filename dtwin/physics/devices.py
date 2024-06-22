@@ -68,7 +68,7 @@ class TLineTransmonDevice(AbstractQuantumDevice):
         self.hspace.add_interaction(
             g_strength=self.params['coupling']['Cg'],
             op1=self.system['transmon'].n_operator,
-            op2=self.system['resonator'].creation_operator,
+            op2=self.system['resonator'].annihilation_operator,
             add_hc=True
         )
 
@@ -112,7 +112,7 @@ class TLineTransmonDevice(AbstractQuantumDevice):
         """
 
         ops = {
-            'resonator': self.system['resonator'].creation_operator(),
+            'resonator': self.system['resonator'].annihilation_operator(),
             'transmon': self.system['transmon'].n_operator()
         }
 

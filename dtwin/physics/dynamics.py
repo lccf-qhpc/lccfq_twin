@@ -8,9 +8,8 @@ from typing import Dict
 from scipy.constants import hbar, k
 from dtwin.physics.base import AbstractQuantumDevice
 from dtwin.system.exceptions import QuantumDynamicsException
-from qutip import (qeye, tensor, coherent , general_stochastic, ket2dm,
-                   lindblad_dissipator, liouvillian, parallel_map, spre, spost)
-from qutip.expect import expect_rho_vec
+from qutip import (qeye, tensor, coherent , ket2dm, smesolve, lindblad_dissipator,
+                   liouvillian, parallel_map, spre, spost, expect, Qobj, destroy)
 from qutip.solver import Result
 
 
@@ -41,9 +40,12 @@ class Dynamics:
 
         # QuTiP structures to re-utilize
         self.__a = None
+        self.__n = None
+        self.__sigmam = None
         self.__x = None
         self.__y = None
         self.__cops = None
+        self.__scops = None
         self.__eops = None
 
         # Superoperators
@@ -211,18 +213,19 @@ class Dynamics:
         # Setup drift function
         __D1 = self.__L + self.__D
 
+        # In functions below, state assumed to be vectorized density matrix
         def d1(t, state):
             return __D1 * state
 
-        # Setup diffusion function
+        # Setup diffusion function (for heterodyne detection)
         __D21 = spre(self.__cops[0]) + spost(self.__cops[0].dag())
         __D22 = spre(self.__cops[0]) + spost(self.__cops[0].dag())
 
         def d2(t, state):
-            exp_1 = expect_rho_vec(__D21.data, state, False)
+            exp_1 = expect(Qobj(__D21.full()), Qobj(state.full()))
             drho_1 = __D21*state - exp_1*state
 
-            exp_2 = expect_rho_vec(__D22.data, state, False)
+            exp_2 = expect(Qobj(__D22.full()), Qobj(state.full()))
             drho_2 = __D22 * state - exp_2 * state
 
             return np.vstack([1.0 / np.sqrt(2) * drho_1, -1.0j / np.sqrt(2) * drho_2])
@@ -249,18 +252,24 @@ class Dynamics:
         self.__rho_0 = coherent(ndim_r + ndim_t, np.sqrt(self.__eval_rho_0), method='analytic')
 
         # Adjusted operator from resonator
-        op = self.__device.get_ops['resonator']
-        ndim_t = self.__device.get_param('ndim_t')
+        op = Qobj(self.__device.get_ops['resonator'])
         self.__a = tensor(op, qeye(ndim_t))
+        self.__sigmam = tensor(qeye(ndim_r), destroy(ndim_t))
+
+        # FIXME: want to implement collapse operators for the transmon.
+        # Seems like scqubits doesn't implement these explicitly, so using generic ladder operators
+        # op_t = Qobj(self.__device.get_ops['transmon'])
+        # self.__n = tensor(qeye(ndim_r), op_t)
 
         # Operators in quadrature terms
         self.__x = self.__a + self.__a.dag()
         self.__y = -1.0j*(self.__a - self.__a.dag())
 
         # Collapse operators and expectation of operators
-        self.__cops = [
+        self.__cops = [tensor(destroy(ndim_r), destroy(ndim_t).dagger), tensor(destroy(ndim_r).dagger, destroy(ndim_t))]
+        self.__scops = [
             np.sqrt(self.__decay_rate * (1 + self.__avg_nth)) * self.__a,
-            np.sqrt(self.__decay_rate * self.__avg_nth) * self.__a.dag()
+            np.sqrt(self.__decay_rate * self.__avg_nth) * self.__a.dag(),
         ]
         self.__eops = [self.__a.dag() * self.__a, self.__x, self.__y]
 
@@ -279,26 +288,48 @@ class Dynamics:
         """
         if self.__device is None:
             raise QuantumDynamicsException('Quantum device not configured.')
-
-        return general_stochastic(
+        
+        if self.__timespan is None:
+            raise QuantumDynamicsException('Timespan not configured.')
+        
+        options = {
+            'method': self.__solver,
+            'store_final_state': True,
+            'map': 'parallel',
+            'dt': self.__timespan[-1] / len(self.__timespan)
+        }
+        
+        return smesolve(
+            self.__device.get_dressed_H(),
             ket2dm(self.__rho_0),
             self.__timespan,
-            self.__langevin['d1'],
-            self.__langevin['d2'],
-            e_ops=self.__eops,
-            len_d2=2,
+            self.__cops,
+            self.__scops,
+            self.__eops,
             ntraj=1,
-            nsubsteps=self.__sub_samples,
-            solver=self.__solver,
-            # We use these coefficients as an approximation to a much more complicated Lindblad equation for the
-            # general case.
-            #
-            # See Eq. 46 in:
-            #
-            # Isar, A., Sandulescu, A. and Scheid, W., 2003. Lindblad master equation for the damped harmonic oscillator
-            # with deformed dissipation. Physica A: Statistical Mechanics and its Applications, 322, pp.233-246.
-            dW_factors=[np.sqrt(self.__decay_rate/2), np.sqrt(self.__decay_rate/2)],
-            m_ops=[spre(self.__x), spre(self.__y)],
-            store_measurements=True,
-            map_func=parallel_map
+            heterodyne=True,
+            options = options
         )
+
+        # return general_stochastic(
+        #     ket2dm(self.__rho_0),
+        #     self.__timespan,
+        #     self.__langevin['d1'],
+        #     self.__langevin['d2'],
+        #     e_ops=self.__eops,
+        #     len_d2=2,
+        #     ntraj=1,
+        #     nsubsteps=self.__sub_samples,
+        #     solver=self.__solver,
+        #     # We use these coefficients as an approximation to a much more complicated Lindblad equation for the
+        #     # general case.
+        #     #
+        #     # See Eq. 46 in:
+        #     #
+        #     # Isar, A., Sandulescu, A. and Scheid, W., 2003. Lindblad master equation for the damped harmonic oscillator
+        #     # with deformed dissipation. Physica A: Statistical Mechanics and its Applications, 322, pp.233-246.
+        #     dW_factors=[np.sqrt(self.__decay_rate/2), np.sqrt(self.__decay_rate/2)],
+        #     m_ops=[spre(self.__x), spre(self.__y)],
+        #     store_measurements=True,
+        #     map_func=parallel_map
+        # )
