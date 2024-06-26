@@ -117,3 +117,9 @@ class TLineTransmonDevice(AbstractQuantumDevice):
         }
 
         return ops
+    
+    def jc_drive(self):
+        """
+        Jaynes-Cummings Hamiltonian with a drive term
+        """
+        pass
