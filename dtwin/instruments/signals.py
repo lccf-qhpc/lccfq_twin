@@ -43,7 +43,7 @@ class SignalProcessor:
     def create(type: str, **kwargs) -> 'SignalProcessor':
         '''Factory method to create a signal processor.
         If creating amplifier: gain, noise_temp, bandwidth are required.
-        If creating attenuator: atteunation is required.
+        If creating attenuator: attenuation is required.
         
         :param type: type of signal processor'''
         processor_type = {
