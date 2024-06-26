@@ -8,7 +8,9 @@ import jax
 from dtwin.physics.base import DeviceType, AbstractQuantumDevice
 from dtwin.system.exceptions import QuantumDeviceException
 from typing import Dict
+import numpy as np
 from numpy import ndarray
+from scipy.constants import hbar
 
 # Provide convenient units
 scq.set_units('GHz')
@@ -41,16 +43,16 @@ class TLineTransmonDevice(AbstractQuantumDevice):
         # Specify the system
         self.system = {
             'resonator': scq.Oscillator(
-                self.params['resonator']['Eres'],
-                self.params['resonator']['ndim_r']
+                E_osc = self.params['resonator']['Eres'],
+                truncated_dim = self.params['resonator']['ndim_r']
             ),
             'transmon': scq.Transmon(
-                self.params['transmon']['EJ'],
-                self.params['transmon']['EC'],
-                self.params['transmon']['ng'],
-                self.params['transmon']['ndim_t'],
-                evals_method='evals_jax_dense',
-                esys_method='esys_jax_dense'
+                EJ = self.params['transmon']['EJ'],
+                EC = self.params['transmon']['EC'],
+                ng = self.params['transmon']['ng'],
+                truncated_dim = self.params['transmon']['ndim_t'],
+                evals_method = 'evals_jax_dense',
+                esys_method = 'esys_jax_dense'
             )
         }
 
@@ -65,8 +67,9 @@ class TLineTransmonDevice(AbstractQuantumDevice):
         self.bare_H = self.hspace.bare_hamiltonian()
 
         # Add the coupling to the transmission line
+        self.g = self.params['coupling']['g']
         self.hspace.add_interaction(
-            g_strength=self.params['coupling']['Cg'],
+            g=self.g,
             op1=self.system['transmon'].n_operator,
             op2=self.system['resonator'].annihilation_operator,
             add_hc=True
@@ -77,6 +80,13 @@ class TLineTransmonDevice(AbstractQuantumDevice):
 
         # Now, generate a lookup table to the closes integer states
         self.hspace.generate_lookup()
+
+        # Define the frequency of the transmon
+        self.qubit_frequency = (np.sqrt(8 * self.params['transmon']['EJ'] * self.params['transmon']['EC'])
+                        - self.params['transmon']['EC']) / hbar
+        
+        # Define the frequency of the resonator
+        self.resonator_frequency = self.params['resonator']['Eres'] / hbar
 
     def validate_params(self) -> bool:
         """
@@ -90,7 +100,7 @@ class TLineTransmonDevice(AbstractQuantumDevice):
             'EJ',
             'ng',
             'Eres',
-            'Cg',
+            'g',
             'ndim_t',
             'ndim_r'
         ]
@@ -118,8 +128,10 @@ class TLineTransmonDevice(AbstractQuantumDevice):
 
         return ops
     
-    def jc_drive(self):
+    def add_drive(self, drive_freq):
         """
         Jaynes-Cummings Hamiltonian with a drive term
         """
+        # TODO: find the drive term
+        # H = self.dressed_H + (hbar * drive_freq)
         pass
