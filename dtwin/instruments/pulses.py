@@ -50,6 +50,9 @@ class Pulse:
         self.start = 0
         self.end = 0
         self.amp = amp
+        self.inphase = None
+        self.quadrature = None
+        self.function = None
 
     def plot(self):
         """
@@ -58,17 +61,20 @@ class Pulse:
         if len(self.inphase) != len(self.quadrature):
             raise WaveformException('In-phase and quadrature are of different lengths')
         
-        columns = ['time', 'inphase', 'quadrature']
-        data = np.array([[self.t[i], self.inphase[i], self.quadrature[i]] for i in range(len(self.t))])
+        plt.plot(self.t, self.inphase, label = 'in-phase component')
+        plt.plot(self.t, self.quadrature, label = 'quadrature component')
+        plt.legend()
+        plt.show()
+        
+        # columns = ['time', 'inphase', 'quadrature']
+        # data = np.array([[self.t[i], self.inphase[i], self.quadrature[i]] for i in range(len(self.t))])
 
-        df = pd.DataFrame(data=data, columns = columns)
+        # df = pd.DataFrame(data=data, columns = columns)
+        # testPlot = df.hvplot(x='time', y=['inphase', 'quadrature'])
+        # pane = pn.panel(testPlot)
 
-
-        testPlot = df.hvplot(x='time', y=['inphase', 'quadrature'])
-        pane = pn.panel(testPlot)
-
-        server = pane.show()
-        server.stop()
+        # server = pane.show()
+        # server.stop()
 
     def __add__(self, other):
         """
