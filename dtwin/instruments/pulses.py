@@ -6,7 +6,7 @@ __copyright__   = "Copyright 2024, University of Illinois Urbana-Champaign"
 from itertools import chain
 from enum import Enum
 import scipy
-from scipy.signal import *
+from scipy.signal import gausspulse
 import numpy as np
 import matplotlib.pyplot as plt
 import pandas as pd
@@ -272,3 +272,6 @@ class WaveformGenerator:
         
         return np.sum(pulses, axis=0)    
 
+if __name__=='__main__':
+    p1 = GaussianPulse(2, 10, 1)
+    p1.plot()
