@@ -5,8 +5,8 @@ __copyright__   = "Copyright 2024, University of Illinois Urbana-Champaign"
 
 from itertools import chain
 from enum import Enum
-import scipy
-from scipy.signal import *
+from abc import abstractmethod
+from scipy.signal import gausspulse
 import numpy as np
 import matplotlib.pyplot as plt
 import pandas as pd
@@ -50,6 +50,29 @@ class Pulse:
         self.start = 0
         self.end = 0
         self.amp = amp
+        self.inphase = None
+        self.quadrature = None
+        self.nsigma = None
+        self.pulse_functions = []
+
+    @staticmethod
+    def create(type: str, **kwargs) -> 'Pulse':
+        '''Factory method to create a pulse.
+        If creating `EmptyPulse`: `length` is required.
+        If creating `GaussianPulse`: `frequency`, `length` required at minimum.
+        If creating `ConstantPulse`: `frequency`, `length` required.
+        
+        :param type: type of pulse to be created'''
+        pulse_type = {
+            'empty': EmptyPulse,
+            'gaussian': GaussianPulse,
+            'constant': ConstantPulse
+        }
+
+        if type in pulse_type:
+            return pulse_type[type](**kwargs)
+        else:
+            raise ValueError(f'{type} is not a valid pulse type.')
 
     def plot(self):
         """
@@ -94,6 +117,7 @@ class Pulse:
         pulse.inphase = self.inphase + other.inphase
         pulse.quadrature = self.quadrature + other.quadrature
         pulse.t = self.t
+        self.pulse_functions.append(self.pulse_function, other.pulse_function)
 
         return pulse
     
@@ -117,6 +141,10 @@ class Pulse:
         
         return self*c
     
+    @abstractmethod
+    def pulse_function(self, t: np.ndarray) -> np.ndarray:
+        pass
+    
 class EmptyPulse(Pulse):
     """
     An empty pulse which may be used as a buffer between others
@@ -124,9 +152,13 @@ class EmptyPulse(Pulse):
     :param length: length of empty pulse
     """
     def __init__(self, length: float, samples: int=1000) -> None:
-        super().__init__(frequency=0, length=length)
-        self.inphase = np.zeros((SAMPLES))
-        self.quadrature = np.zeros((SAMPLES))
+        super().__init__(frequency=0, length=length, samples=samples)
+        self.inphase = np.zeros((samples))
+        self.quadrature = np.zeros((samples))
+
+    def pulse_function(self, t: np.ndarray) -> np.ndarray:
+        '''Returns an empty pulse with zero amplitude everywhere'''
+        return 0 * t
         
     
 class GaussianPulse(Pulse):
@@ -136,19 +168,32 @@ class GaussianPulse(Pulse):
     :param frequency: frequency of pulse
     :param length: pulse duration to define length of created pulse
     :param amp: amplitude of pulse
+    :param nsigma: how many standard deviations to include in the pulse
     """
-    def __init__(self, frequency: float, length: float, amp: float=1, samples: int=1000) -> None:
+    def __init__(self, frequency: float, length: float, amp: float=1, nsigma: float=3, samples: int=1000) -> None:
         if length < 0:
             raise WaveformException('Length must be nonnegative')
-        super().__init__(frequency, length, amp, samples)
+        super().__init__(frequency, length, amp, nsigma, samples)
 
         temp_t = np.linspace(-self.length/2, self.length/2, samples)
+        bw = self.nsigma / (self.length * self.frequency)
         inphase, quadrature = gausspulse(temp_t,
                                         self.frequency,
-                                        bw=2.5 / (self.length * self.frequency),
+                                        bw=bw,
                                         retquad=True,
                                         retenv=False)
         self.inphase, self.quadrature = amp * inphase, amp * quadrature
+
+    def pulse_function(self, t: np.ndarray) -> np.ndarray:
+        '''Returns the Gaussian pulse function'''
+        bw = self.nsigma / (self.length * self.frequency)
+        # this value is the default bandwidth reference chosen by scipy
+        bwr = -6
+        ref = pow(10., bwr / 20.)
+        a = -(np.pi * self.frequency * bw) ** 2 / (4. * np.log(ref))
+        return np.exp(-a * (t ** 2)) * np.exp(1j * 2 * np.pi * self.frequency * t)
+    
+    
 
 
 class ConstantPulse(Pulse):
@@ -165,6 +210,10 @@ class ConstantPulse(Pulse):
         inphase = np.cos(self.frequency * self.t * (2 * np.pi) + phase)
         quadrature = np.sin(self.frequency * self.t * (2 * np.pi) + phase)
         self.inphase, self.quadrature = amp * inphase, amp * quadrature
+
+    def pulse_function(self, t: np.ndarray) -> np.ndarray:
+        '''Returns the function for a constant pulse'''
+        return np.exp(self.frequency * t * (2 * np.pi) + self.phase)
 
 
 class WaveformGenerator:
