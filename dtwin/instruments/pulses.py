@@ -14,8 +14,6 @@ import hvplot.pandas
 pd.options.plotting.backend = 'holoviews'
 import panel as pn
 
-# types of supported pulses
-PULSE_TYPES = ['gaussian', 'constant', 'empty']
 # number of points sampled for each pulse
 SAMPLES = 1000
 
@@ -35,7 +33,7 @@ class WaveformException(Exception):
 
 class Pulse:
     """
-    Generic pulse that will be sent to simulated devices in fridge
+    Generic pulse base class
 
     :param frequency: frequency of pulse
     :param length: pulse duration to define length of created pulse
@@ -81,17 +79,20 @@ class Pulse:
         if len(self.inphase) != len(self.quadrature):
             raise WaveformException('In-phase and quadrature are of different lengths')
         
-        columns = ['time', 'inphase', 'quadrature']
-        data = np.array([[self.t[i], self.inphase[i], self.quadrature[i]] for i in range(len(self.t))])
+        plt.plot(self.t, self.inphase, label = 'in-phase component')
+        plt.plot(self.t, self.quadrature, label = 'quadrature component')
+        plt.legend()
+        plt.show()
+        
+        # columns = ['time', 'inphase', 'quadrature']
+        # data = np.array([[self.t[i], self.inphase[i], self.quadrature[i]] for i in range(len(self.t))])
 
-        df = pd.DataFrame(data=data, columns = columns)
+        # df = pd.DataFrame(data=data, columns = columns)
+        # testPlot = df.hvplot(x='time', y=['inphase', 'quadrature'])
+        # pane = pn.panel(testPlot)
 
-
-        testPlot = df.hvplot(x='time', y=['inphase', 'quadrature'])
-        pane = pn.panel(testPlot)
-
-        server = pane.show()
-        server.stop()
+        # server = pane.show()
+        # server.stop()
 
     def __add__(self, other):
         """
@@ -131,15 +132,15 @@ class Pulse:
         if not (isinstance(c, float) or isinstance(c, int)):
             raise WaveformException(f'* may not be used between Pulse and object of type {type(c)}')
 
-        pulse = Pulse(frequency=self.frequency, length=self.length, amp= c*self.amp)
-        pulse.inphase = c*self.inphase
-        pulse.quadrature = c*self.quadrature
+        pulse = Pulse(frequency=self.frequency, length=self.length, amp=c*self.amp)
+        pulse.inphase = c * self.inphase
+        pulse.quadrature = c * self.quadrature
         pulse.t = self.t
         return pulse
 
     def __rmul__(self, c):
         
-        return self*c
+        return self * c
     
     @abstractmethod
     def pulse_function(self, t: np.ndarray) -> np.ndarray:
@@ -163,7 +164,7 @@ class EmptyPulse(Pulse):
     
 class GaussianPulse(Pulse):
     """
-    Gaussian pulse used in qubit control and calibration
+    Gaussian pulse for qubit control and calibration
 
     :param frequency: frequency of pulse
     :param length: pulse duration to define length of created pulse
@@ -198,7 +199,7 @@ class GaussianPulse(Pulse):
 
 class ConstantPulse(Pulse):
     """
-    Constant pulse generated to probe devices
+    Constant pulse for qubit control and calibration
 
     :param frequency: frequency of pulse
     :param length: pulse duration to define length of created pulse
@@ -296,35 +297,8 @@ class WaveformGenerator:
         if not np.all(lengths == lengths[0]):
             raise WaveformException('Pulses with different numbers of sample points may not be superimposed')
         
-        return np.sum(pulses, axis=0)
-            
-# @dataclass
-class PulseTrain:
-    def __init__(self) -> None:
-        self.train = []
-    
-    def concat(Pulse):
-        pass
+        return np.sum(pulses, axis=0)    
 
-
-class Concat:
-    pass
-
-
-class SimpleADCBox:
-    pass
-
-if __name__ == '__main__':
-
-
-    gen = WaveformGenerator()
-
-    e = gen.empty_pulse(2)
-    g = gen.gaussian_pulse(frequency=1, length=6, amp=2)
-    w1 = gen.concat(e, 5*g, e, e, e, e, e, 2*g, g, 0.5*g, 3*g, 88*e)
-    w2 = gen.constant_pulse(frequency=20, length=20, amp=0.1, samples = 12000)
-    w3 = w1 + w2
-    w3.plot()
-
-    
-    
+if __name__=='__main__':
+    p1 = GaussianPulse(2, 10, 1)
+    p1.plot()
