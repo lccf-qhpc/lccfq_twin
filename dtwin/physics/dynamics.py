@@ -280,6 +280,29 @@ class Dynamics:
         # Configure Langevin functions
         self.__langevin_setup()
 
+    def add_drive(self, drive_freq: int, amp: float, phase: float=0):
+        """
+        Returns the dressed Hamiltonian with a drive term. Uses interaction Hamiltonian between
+        cavity and microwave drive from section IV.F in
+
+        Alexandre Blais, Arne L. Grimsmo, S.M. Girvin, and Andreas Wallraff
+        Rev. Mod. Phys. 93, 025005
+
+        and section 12.1.4 in
+
+        Steck, Daniel Adam. Quantum and Atom Optics 2007.
+        """
+
+        kappa = self.__device.params['bath']['decay_rate']
+        amp_with_decay = np.sqrt(kappa) * amp
+
+        # define creation operator and cast it to a quantum object
+        a = Qobj(self.system['resonator'].annihilation_operator())
+        
+        drive_term = hbar * amp_with_decay * (a * np.exp(1j * drive_freq * self.__timespan)
+                                              + a.dag() * np.exp(-1j * drive_freq * self.__timespan))
+        return self.__device.dressed_H + drive_term
+
     def do_shot(self) -> Result:
         """
         Run a single shot of the device

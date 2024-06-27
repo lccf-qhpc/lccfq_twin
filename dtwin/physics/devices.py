@@ -128,10 +128,3 @@ class TLineTransmonDevice(AbstractQuantumDevice):
 
         return ops
     
-    def add_drive(self, drive_freq):
-        """
-        Jaynes-Cummings Hamiltonian with a drive term
-        """
-        # TODO: find the drive term
-        # H = self.dressed_H + (hbar * drive_freq)
-        pass
