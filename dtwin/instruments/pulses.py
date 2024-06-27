@@ -14,8 +14,6 @@ import hvplot.pandas
 pd.options.plotting.backend = 'holoviews'
 import panel as pn
 
-# types of supported pulses
-PULSE_TYPES = ['gaussian', 'constant', 'empty']
 # number of points sampled for each pulse
 SAMPLES = 1000
 
@@ -35,7 +33,7 @@ class WaveformException(Exception):
 
 class Pulse:
     """
-    Generic pulse that will be sent to simulated devices in fridge
+    Generic pulse base class
 
     :param frequency: frequency of pulse
     :param length: pulse duration to define length of created pulse
@@ -53,6 +51,25 @@ class Pulse:
         self.inphase = None
         self.quadrature = None
         self.function = None
+
+    @staticmethod
+    def create(type: str, **kwargs) -> 'Pulse':
+        '''Factory method to create a pulse.
+        If creating `EmptyPulse`: `length` is required.
+        If creating `GaussianPulse`: `frequency`, `length`, `amp` required.
+        If creating `ConstantPulse`: `frequency`, `length`, `amp` required.
+        
+        :param type: type of pulse to be created'''
+        pulse_type = {
+            'empty': EmptyPulse,
+            'gaussian': GaussianPulse,
+            'constant': ConstantPulse
+        }
+
+        if type in pulse_type:
+            return pulse_type[type](**kwargs)
+        else:
+            raise ValueError(f'{type} is not a valid pulse type.')
 
     def plot(self):
         """
@@ -113,9 +130,9 @@ class Pulse:
         if not (isinstance(c, float) or isinstance(c, int)):
             raise WaveformException(f'* may not be used between Pulse and object of type {type(c)}')
 
-        pulse = Pulse(frequency=self.frequency, length=self.length, amp= c*self.amp)
-        pulse.inphase = c*self.inphase
-        pulse.quadrature = c*self.quadrature
+        pulse = Pulse(frequency=self.frequency, length=self.length, amp=c*self.amp)
+        pulse.inphase = c * self.inphase
+        pulse.quadrature = c * self.quadrature
         pulse.t = self.t
         return pulse
 
@@ -130,14 +147,14 @@ class EmptyPulse(Pulse):
     :param length: length of empty pulse
     """
     def __init__(self, length: float, samples: int=1000) -> None:
-        super().__init__(frequency=0, length=length)
-        self.inphase = np.zeros((SAMPLES))
-        self.quadrature = np.zeros((SAMPLES))
+        super().__init__(frequency=0, length=length, samples=samples)
+        self.inphase = np.zeros((samples))
+        self.quadrature = np.zeros((samples))
         
     
 class GaussianPulse(Pulse):
     """
-    Gaussian pulse used in qubit control and calibration
+    Gaussian pulse for qubit control and calibration
 
     :param frequency: frequency of pulse
     :param length: pulse duration to define length of created pulse
@@ -159,7 +176,7 @@ class GaussianPulse(Pulse):
 
 class ConstantPulse(Pulse):
     """
-    Constant pulse generated to probe devices
+    Constant pulse for qubit control and calibration
 
     :param frequency: frequency of pulse
     :param length: pulse duration to define length of created pulse
@@ -255,21 +272,6 @@ class WaveformGenerator:
         
         return np.sum(pulses, axis=0)
             
-# @dataclass
-class PulseTrain:
-    def __init__(self) -> None:
-        self.train = []
-    
-    def concat(Pulse):
-        pass
-
-
-class Concat:
-    pass
-
-
-class SimpleADCBox:
-    pass
 
 if __name__ == '__main__':
 
