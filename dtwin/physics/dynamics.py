@@ -300,7 +300,7 @@ class Dynamics:
             raise QuantumDynamicsException('Drive pulse and dynamics timespans are not equivalent')
 
         drive_freq = pulse.frequency
-        amp = np.abs(pulse.inphase + pulse.quadrature)
+        amp = np.abs(pulse.inphase + 1j*pulse.quadrature)
 
         kappa = self.__device.params['bath']['decay_rate']
         amp_with_decay = np.sqrt(kappa) * amp
