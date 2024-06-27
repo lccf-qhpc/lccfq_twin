@@ -270,20 +270,5 @@ class WaveformGenerator:
         if not np.all(lengths == lengths[0]):
             raise WaveformException('Pulses with different numbers of sample points may not be superimposed')
         
-        return np.sum(pulses, axis=0)
-            
+        return np.sum(pulses, axis=0)    
 
-if __name__ == '__main__':
-
-
-    gen = WaveformGenerator()
-
-    e = gen.empty_pulse(2)
-    g = gen.gaussian_pulse(frequency=1, length=6, amp=2)
-    w1 = gen.concat(e, 5*g, e, e, e, e, e, 2*g, g, 0.5*g, 3*g, 88*e)
-    w2 = gen.constant_pulse(frequency=20, length=20, amp=0.1, samples = 12000)
-    w3 = w1 + w2
-    w3.plot()
-
-    
-    
