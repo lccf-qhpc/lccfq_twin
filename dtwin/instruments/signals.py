@@ -98,9 +98,10 @@ class Amplifier(SignalProcessor):
         signal.amp = np.sqrt(dBm_to_watts(pwr_f) * IMPEDANCE) # converting to voltage of output signal
 
         noise_pwr = k * self.noise_temp * self.bandwidth # calculating noise power
+        noise_amp = np.sqrt(noise_pwr * IMPEDANCE)
         
-        signal.inphase += np.random.normal(0, np.sqrt(noise_pwr), len(signal.inphase)) # adding noise to in-phase signal
-        signal.quadrature += np.random.normal(0, np.sqrt(noise_pwr), len(signal.quadrature)) # adding noise to quadrature signal
+        signal.inphase += np.random.normal(0, np.sqrt(noise_amp), len(signal.inphase)) # adding noise to in-phase signal
+        signal.quadrature += np.random.normal(0, np.sqrt(noise_amp), len(signal.quadrature)) # adding noise to quadrature signal
 
 
 # TODO: Implement class
