@@ -59,7 +59,7 @@ class Pulse:
         self.phase = None
 
     @staticmethod
-    def create(pulse_type: str, params: dict=None, **kwargs) -> 'Pulse':
+    def create(type: str, params: dict=None, **kwargs) -> 'Pulse':
         '''Factory method to create a pulse.
         If creating `EmptyPulse`: `length` is required.
         If creating `GaussianPulse`: `frequency`, `length` required at minimum.
@@ -75,11 +75,14 @@ class Pulse:
 
         if not params and not kwargs:
             raise WaveformException('Parameters needed to create pulse.')
+        
+        if not type in pulse_types:
+            raise ValueError(f'{type} is not a valid pulse type.')
 
         if params:
-            return pulse_types[pulse_type](**params)
+            return pulse_types[type](**params)
         else:
-            return pulse_types[pulse_type](**kwargs)
+            return pulse_types[type](**kwargs)
 
     def plot(self):
         """
