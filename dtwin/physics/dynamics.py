@@ -306,10 +306,10 @@ class Dynamics:
         a = Qobj(self.system['resonator'].annihilation_operator())
 
         def __drive_time_dep(t):
-            return np.exp(t) * pulse.pulse_function(t)
+            return pulse.pulse_function(t) * (a * np.exp(1j * drive_freq * t)
+                                              + a.dag() * np.exp(-1j * drive_freq * t))
 
-        H1 = hbar * kappa * (a * np.exp(1j * drive_freq)
-                                              + a.dag() * np.exp(-1j * drive_freq))
+        H1 = hbar * kappa
         H = [self.__device.dressed_H, [H1, __drive_time_dep]]
         return H
 
