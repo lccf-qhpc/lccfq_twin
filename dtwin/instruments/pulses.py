@@ -268,6 +268,7 @@ class WaveformGenerator:
         pulse = EmptyPulse(length, samples)
         return pulse
 
+    # FIXME: this method might not be compatible anymore with changes to pulse functions
     @staticmethod
     def concat(self, *pulses: Pulse) -> Pulse:
         """
