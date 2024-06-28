@@ -142,7 +142,6 @@ class Pulse:
         
         return self * c
     
-    @abstractmethod
     def pulse_function(self, t: float) -> float:
         if len(self.pulse_func_list) == 0:
             raise WaveformException('Pulse functions not accessed.')
@@ -200,7 +199,9 @@ class GaussianPulse(Pulse):
         bwr = -6
         ref = pow(10., bwr / 20.)
         a = -(np.pi * self.frequency * bw) ** 2 / (4. * np.log(ref))
-        return np.exp(-a * (t ** 2)) * np.exp(1j * 2 * np.pi * self.frequency * t)
+
+        t1 = t - self.length / 2
+        return np.exp(-a * (t1 ** 2)) * np.exp(1j * 2 * np.pi * self.frequency * t1)
     
     
 class ConstantPulse(Pulse):
@@ -222,7 +223,7 @@ class ConstantPulse(Pulse):
 
     def pulse_function(self, t: float) -> float:
         '''Returns the function for a constant pulse'''
-        return np.exp(self.frequency * t * (2 * np.pi) + self.phase)
+        return np.exp(1j * self.frequency * t * (2 * np.pi) + self.phase)
 
 
 class WaveformGenerator:
@@ -267,6 +268,7 @@ class WaveformGenerator:
         pulse = EmptyPulse(length, samples)
         return pulse
 
+    @staticmethod
     def concat(self, *pulses: Pulse) -> Pulse:
         """
         Concatenates an arbitrary number of pulses together
@@ -308,7 +310,11 @@ class WaveformGenerator:
         return np.sum(pulses, axis=0)    
 
 if __name__=='__main__':
-    p1 = GaussianPulse(2, 10, amp=1)
-    p2 = ConstantPulse(4, 10, amp=1)
+    p1 = GaussianPulse(frequency=1, length=4, amp=1)
+    p2 = ConstantPulse(frequency=1, length=4, amp=1)
     p3 = p1 + p2
-    print(p2.pulse_function(0))
+    val = 0
+    print('gaussian pulse:', p1.pulse_function(val))
+    print('constant pulse:', p2.pulse_function(val))
+    print('combined:', p3.pulse_function(val))
+    p3.plot()
