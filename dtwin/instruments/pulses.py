@@ -144,7 +144,6 @@ class Pulse:
     
     @abstractmethod
     def pulse_function(self, t: float) -> float:
-        print('aaaaaaaaaa')
         if len(self.pulse_func_list) == 0:
             raise WaveformException('Pulse functions not accessed.')
         res = 0
