@@ -300,19 +300,18 @@ class Dynamics:
             raise QuantumDynamicsException('Drive pulse and dynamics timespans are not equivalent')
 
         drive_freq = pulse.frequency
-        amp = pulse.amp
-
         kappa = self.__device.params['bath']['decay_rate']
 
         # define creation operator and cast it to a quantum object
         a = Qobj(self.system['resonator'].annihilation_operator())
 
-        def __drive_term(t: np.ndarray) -> np.ndarray:
-            return np.exp(t)
+        def __drive_time_dep(t):
+            return np.exp(t) * pulse.pulse_function(t)
 
-        drive_term = hbar * kappa * amp * (a * np.exp(1j * drive_freq * self.__timespan)
-                                              + a.dag() * np.exp(-1j * drive_freq * self.__timespan))
-        return self.__device.dressed_H + drive_term
+        H1 = hbar * kappa * (a * np.exp(1j * drive_freq)
+                                              + a.dag() * np.exp(-1j * drive_freq))
+        H = [self.__device.dressed_H, [H1, __drive_time_dep]]
+        return H
 
     def do_shot(self) -> Result:
         """

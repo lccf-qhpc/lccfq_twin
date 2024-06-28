@@ -39,19 +39,18 @@ class Pulse:
     :param length: pulse duration to define length of created pulse
     :param amp: amplitude of pulse
     """
-    def __init__(self, frequency: float, length: float, amp: float=1, samples: int = SAMPLES) -> None:
+    def __init__(self, frequency: float, length: float, amp: float=1, nsigma: float=None, samples: int = SAMPLES) -> None:
         if length <= 0:
             raise WaveformException('Length must be positive')
         self.frequency = frequency
         self.length =length
         self.t = np.linspace(0, self.length, samples)
-        self.start = 0
-        self.end = 0
         self.amp = amp
+        self.nsigma = nsigma
         self.inphase = None
         self.quadrature = None
-        self.nsigma = None
-        self.pulse_functions = []
+        self.pulse_func_list = []
+        self.type = None
 
     @staticmethod
     def create(type: str, **kwargs) -> 'Pulse':
@@ -118,8 +117,9 @@ class Pulse:
         pulse.inphase = self.inphase + other.inphase
         pulse.quadrature = self.quadrature + other.quadrature
         pulse.t = self.t
-        self.pulse_functions.append(self.pulse_function, other.pulse_function)
 
+        pulse.pulse_func_list.extend(self.pulse_func_list)
+        pulse.pulse_func_list.extend(other.pulse_func_list)
         return pulse
     
     def __mul__(self, c):
@@ -143,8 +143,14 @@ class Pulse:
         return self * c
     
     @abstractmethod
-    def pulse_function(self, t: np.ndarray) -> np.ndarray:
-        pass
+    def pulse_function(self, t: float) -> float:
+        print('aaaaaaaaaa')
+        if len(self.pulse_func_list) == 0:
+            raise WaveformException('Pulse functions not accessed.')
+        res = 0
+        for fun in self.pulse_func_list:
+            res += fun(t)
+        return res
     
 class EmptyPulse(Pulse):
     """
@@ -156,8 +162,10 @@ class EmptyPulse(Pulse):
         super().__init__(frequency=0, length=length, samples=samples)
         self.inphase = np.zeros((samples))
         self.quadrature = np.zeros((samples))
+        self.type = PulseType.EMPTY
+        self.pulse_func_list.append(self.pulse_function)
 
-    def pulse_function(self, t: np.ndarray) -> np.ndarray:
+    def pulse_function(self, t: float) -> float:
         '''Returns an empty pulse with zero amplitude everywhere'''
         return 0 * t
         
@@ -175,7 +183,6 @@ class GaussianPulse(Pulse):
         if length < 0:
             raise WaveformException('Length must be nonnegative')
         super().__init__(frequency, length, amp, nsigma, samples)
-
         temp_t = np.linspace(-self.length/2, self.length/2, samples)
         bw = self.nsigma / (self.length * self.frequency)
         inphase, quadrature = gausspulse(temp_t,
@@ -184,8 +191,10 @@ class GaussianPulse(Pulse):
                                         retquad=True,
                                         retenv=False)
         self.inphase, self.quadrature = amp * inphase, amp * quadrature
+        self.type = PulseType.GAUSSIAN
+        self.pulse_func_list.append(self.pulse_function)
 
-    def pulse_function(self, t: np.ndarray) -> np.ndarray:
+    def pulse_function(self, t: float) -> float:
         '''Returns the Gaussian pulse function'''
         bw = self.nsigma / (self.length * self.frequency)
         # this value is the default bandwidth reference chosen by scipy
@@ -195,8 +204,6 @@ class GaussianPulse(Pulse):
         return np.exp(-a * (t ** 2)) * np.exp(1j * 2 * np.pi * self.frequency * t)
     
     
-
-
 class ConstantPulse(Pulse):
     """
     Constant pulse for qubit control and calibration
@@ -211,8 +218,10 @@ class ConstantPulse(Pulse):
         inphase = np.cos(self.frequency * self.t * (2 * np.pi) + phase)
         quadrature = np.sin(self.frequency * self.t * (2 * np.pi) + phase)
         self.inphase, self.quadrature = amp * inphase, amp * quadrature
+        self.type = PulseType.CONSTANT
+        self.pulse_func_list.append(self.pulse_function)
 
-    def pulse_function(self, t: np.ndarray) -> np.ndarray:
+    def pulse_function(self, t: float) -> float:
         '''Returns the function for a constant pulse'''
         return np.exp(self.frequency * t * (2 * np.pi) + self.phase)
 
@@ -300,5 +309,7 @@ class WaveformGenerator:
         return np.sum(pulses, axis=0)    
 
 if __name__=='__main__':
-    p1 = GaussianPulse(2, 10, 1)
-    p1.plot()
+    p1 = GaussianPulse(2, 10, amp=1)
+    p2 = ConstantPulse(4, 10, amp=1)
+    p3 = p1 + p2
+    print(p2.pulse_function(0))
