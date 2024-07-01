@@ -75,7 +75,7 @@ class SignalProcessor:
 
 
 class Attenuator(SignalProcessor):
-    '''Attenuator class that will attenuate a given input signal. Attenuation value is given in dBm.
+    '''Attenuator class that will attenuate a given input signal. Attenuation value is given in dB.
 
     :param attenuation: attenuation value in dB'''
     def __init__(self, attenuation: float) -> None:
@@ -91,7 +91,7 @@ class Attenuator(SignalProcessor):
 
 
 class Amplifier(SignalProcessor):
-    '''Amplifier class that will amplify a given input signal. Gain value is given in dBm.
+    '''Amplifier class that will amplify a given input signal. Gain value is given in dB.
     
     :param gain: gain value in dB
     :param noise_temp: noise temperature spec in Kelvin
