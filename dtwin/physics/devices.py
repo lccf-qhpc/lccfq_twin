@@ -29,6 +29,9 @@ class TLineTransmonDevice(AbstractQuantumDevice):
         if not self.validate_params():
             raise QuantumDeviceException('Parameters not correct')
 
+        self.qubit_frequency = None
+        self.resonator_frequency = None
+
         # Setup the system internally
         self.__setup_system()
 
