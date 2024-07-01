@@ -309,7 +309,7 @@ class Dynamics:
             return pulse.pulse_function(t) * (a * np.exp(1j * drive_freq * t)
                                               + a.dag() * np.exp(-1j * drive_freq * t))
 
-        H1 = hbar * kappa
+        H1 = hbar * np.sqrt(kappa)
         H = [self.__device.dressed_H, [H1, __drive_time_dep]]
         return H
 
