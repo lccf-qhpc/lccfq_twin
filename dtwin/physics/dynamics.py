@@ -303,7 +303,7 @@ class Dynamics:
         kappa = self.__device.params['bath']['decay_rate']
 
         # define creation operator and cast it to a quantum object
-        a = Qobj(self.system['resonator'].annihilation_operator())
+        a = tensor(Qobj(self.system['resonator'].annihilation_operator()), qeye(self.__device.get_param('ndim_t')))
 
         def __drive_time_dep(t):
             return pulse.pulse_function(t) * (a * np.exp(1j * drive_freq * t)
