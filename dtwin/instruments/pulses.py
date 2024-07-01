@@ -5,8 +5,8 @@ __copyright__   = "Copyright 2024, University of Illinois Urbana-Champaign"
 
 from itertools import chain
 from enum import Enum
-import scipy
-from scipy.signal import *
+from abc import abstractmethod
+from scipy.signal import gausspulse
 import numpy as np
 import matplotlib.pyplot as plt
 import pandas as pd
@@ -14,8 +14,6 @@ import hvplot.pandas
 pd.options.plotting.backend = 'holoviews'
 import panel as pn
 
-# types of supported pulses
-PULSE_TYPES = ['gaussian', 'constant', 'empty']
 # number of points sampled for each pulse
 SAMPLES = 1000
 
@@ -35,21 +33,56 @@ class WaveformException(Exception):
 
 class Pulse:
     """
-    Generic pulse that will be sent to simulated devices in fridge
+    Generic pulse base class
 
     :param frequency: frequency of pulse
-    :param length: pulse duration to define length of created pulse
+    :param end: end time of the pulse
+    :param start: start time of the pulse
     :param amp: amplitude of pulse
+    :param nsigma: the number of standard deviations to include for Gaussian
     """
-    def __init__(self, frequency: float, length: float, amp: float=1, samples: int = SAMPLES) -> None:
-        if length <= 0:
+    def __init__(self, frequency: float, end: float, start: float=0.,
+                 amp: float=1, nsigma: float=None, samples: int = SAMPLES) -> None:
+        if end <= start:
             raise WaveformException('Length must be positive')
         self.frequency = frequency
-        self.length =length
-        self.t = np.linspace(0, self.length, samples)
-        self.start = 0
-        self.end = 0
+        self.start = start
+        self.end = end
         self.amp = amp
+        self.nsigma = nsigma
+        self.length = self.end - self.start
+        self.t = np.linspace(self.start, self.end, samples)        
+        self.inphase = None
+        self.quadrature = None
+        self.pulse_func_list = []
+        self.type = None
+        self.phase = None
+
+    @staticmethod
+    def create(type: str, params: dict=None, **kwargs) -> 'Pulse':
+        '''Factory method to create a pulse.
+        If creating `EmptyPulse`: `length` is required.
+        If creating `GaussianPulse`: `frequency`, `length` required at minimum.
+        If creating `ConstantPulse`: `frequency`, `length` required.
+        
+        :param pulse_type: type of pulse to be created
+        :param params: optional dictionary of parameters for the pulse'''
+        pulse_types = {
+            'empty': EmptyPulse,
+            'gaussian': GaussianPulse,
+            'constant': ConstantPulse
+        }
+
+        if not params and not kwargs:
+            raise WaveformException('Parameters needed to create pulse.')
+        
+        if not type in pulse_types:
+            raise ValueError(f'{type} is not a valid pulse type.')
+
+        if params:
+            return pulse_types[type](**params)
+        else:
+            return pulse_types[type](**kwargs)
 
     def plot(self):
         """
@@ -58,17 +91,20 @@ class Pulse:
         if len(self.inphase) != len(self.quadrature):
             raise WaveformException('In-phase and quadrature are of different lengths')
         
-        columns = ['time', 'inphase', 'quadrature']
-        data = np.array([[self.t[i], self.inphase[i], self.quadrature[i]] for i in range(len(self.t))])
+        plt.plot(self.t, self.inphase, label = 'in-phase component')
+        plt.plot(self.t, self.quadrature, label = 'quadrature component')
+        plt.legend()
+        plt.show()
+        
+        # columns = ['time', 'inphase', 'quadrature']
+        # data = np.array([[self.t[i], self.inphase[i], self.quadrature[i]] for i in range(len(self.t))])
 
-        df = pd.DataFrame(data=data, columns = columns)
+        # df = pd.DataFrame(data=data, columns = columns)
+        # testPlot = df.hvplot(x='time', y=['inphase', 'quadrature'])
+        # pane = pn.panel(testPlot)
 
-
-        testPlot = df.hvplot(x='time', y=['inphase', 'quadrature'])
-        pane = pn.panel(testPlot)
-
-        server = pane.show()
-        server.stop()
+        # server = pane.show()
+        # server.stop()
 
     def __add__(self, other):
         """
@@ -77,7 +113,7 @@ class Pulse:
         :param other: Pulse whose components are to be added to self
         :return: superimposed pulses
         """
-        if not isinstance(other, Pulse):
+        if not isinstance(other, Pulse) :
             raise WaveformException(f'+ may not be used between Pulse and object of type {type(other)}')
         
         if not (
@@ -89,12 +125,18 @@ class Pulse:
         if not self.t[-1]==other.t[-1]:
             raise WaveformException('Superimposed pulses must be defined over the same time span')
         
-
-        pulse = Pulse(frequency=self.frequency + other.frequency, length=self.length, amp=self.amp + other.amp)
+        nsigma = self.nsigma if self.nsigma is not None else other.nsigma
+        # FIXME: output frequency not correct. from trial and error, the max frequency
+        # seems to mostly be the peak-to-peak frequency of the summed pulse. Using that for now.
+        pulse = Pulse(max(self.frequency, other.frequency), self.end,
+                      self.start, self.amp+other.amp, nsigma)
+        
         pulse.inphase = self.inphase + other.inphase
         pulse.quadrature = self.quadrature + other.quadrature
         pulse.t = self.t
 
+        pulse.pulse_func_list.extend(self.pulse_func_list)
+        pulse.pulse_func_list.extend(other.pulse_func_list)
         return pulse
     
     def __mul__(self, c):
@@ -107,175 +149,119 @@ class Pulse:
         if not (isinstance(c, float) or isinstance(c, int)):
             raise WaveformException(f'* may not be used between Pulse and object of type {type(c)}')
 
-        pulse = Pulse(frequency=self.frequency, length=self.length, amp= c*self.amp)
-        pulse.inphase = c*self.inphase
-        pulse.quadrature = c*self.quadrature
+        pulse = Pulse(frequency=self.frequency, length=self.length, amp=c*self.amp)
+        pulse.inphase = c * self.inphase
+        pulse.quadrature = c * self.quadrature
         pulse.t = self.t
         return pulse
 
     def __rmul__(self, c):
-        
-        return self*c
+        return self * c
+    
+    def pulse_function(self, t: float) -> float:
+        '''Evaluates analytic value of pulse at given time'''
+        if len(self.pulse_func_list) == 0:
+            raise WaveformException('Pulse functions not accessed.')
+        res = 0
+        for fun in self.pulse_func_list:
+            res += fun(t)
+        return res
     
 class EmptyPulse(Pulse):
     """
     An empty pulse which may be used as a buffer between others
     
-    :param length: length of empty pulse
+    :param end: end time of empty pulse
+    :param start: start time of empty pulse
     """
-    def __init__(self, length: float, samples: int=1000) -> None:
-        super().__init__(frequency=0, length=length)
-        self.inphase = np.zeros((SAMPLES))
-        self.quadrature = np.zeros((SAMPLES))
+    def __init__(self, end: float, start: float=0, samples: int=1000) -> None:
+        super().__init__(frequency=0, end=end, start=start, samples=samples)
+        self.inphase = self.pulse_function(self.t).real
+        self.quadrature = self.pulse_function(self.t).imag
+        self.type = PulseType.EMPTY
+        self.pulse_func_list.append(self.pulse_function)
+
+    def pulse_function(self, t: float) -> float:
+        '''Returns an empty pulse with zero amplitude everywhere'''
+        return 0 * t
         
     
 class GaussianPulse(Pulse):
     """
-    Gaussian pulse used in qubit control and calibration
+    Gaussian pulse for qubit control and calibration
 
     :param frequency: frequency of pulse
-    :param length: pulse duration to define length of created pulse
+    :param end: end time of Gaussian pulse
+    :param start: start time of Gaussian pulse
     :param amp: amplitude of pulse
+    :param nsigma: how many standard deviations to include in the pulse
+    :param phase: phase of the Gaussian pulse
     """
-    def __init__(self, frequency: float, length: float, amp: float=1, samples: int=1000) -> None:
-        if length < 0:
-            raise WaveformException('Length must be nonnegative')
-        super().__init__(frequency, length, amp, samples)
+    def __init__(self, frequency: float, end: float, start: float=0,
+                 amp: float=1, nsigma: float=3, samples: int=1000, phase: float=0) -> None:
+        super().__init__(frequency, end, start, amp, nsigma, samples)
+        # temp_t = np.linspace(-self.length/2, self.length/2, samples)
+        # bw = self.nsigma / (self.length * self.frequency)
+        # inphase, quadrature = gausspulse(temp_t,
+        #                                 self.frequency,
+        #                                 bw=bw,
+        #                                 retquad=True,
+        #                                 retenv=False)
+        self.phase = phase
+        inphase = self.pulse_function(self.t).real
+        quadrature = self.pulse_function(self.t).imag
+        self.inphase, self.quadrature = inphase, quadrature
+        self.type = PulseType.GAUSSIAN
+        self.pulse_func_list.append(self.pulse_function)
 
-        temp_t = np.linspace(-self.length/2, self.length/2, samples)
-        inphase, quadrature = gausspulse(temp_t,
-                                        self.frequency,
-                                        bw=2.5 / (self.length * self.frequency),
-                                        retquad=True,
-                                        retenv=False)
-        self.inphase, self.quadrature = amp * inphase, amp * quadrature
+    def pulse_function(self, t: float) -> float:
+        '''Returns the Gaussian pulse function with the same implementation as scipy'''
+        bw = self.nsigma / (self.length * self.frequency)
+        # this value is the default bandwidth reference chosen by scipy
+        bwr = -6
+        ref = pow(10., bwr / 20.)
+        a = -(np.pi * self.frequency * bw) ** 2 / (4. * np.log(ref))
 
-
+        # handling offset in time for output of gausspulse
+        t1 = t - self.length / 2
+        exp_1 = np.exp(-a * (t1 ** 2))
+        exp_2 = np.exp(1j * 2 * np.pi * self.frequency * t1 + self.phase)
+        return self.amp * exp_1 * exp_2
+    
+    
 class ConstantPulse(Pulse):
     """
-    Constant pulse generated to probe devices
+    Constant pulse for qubit control and calibration
 
     :param frequency: frequency of pulse
-    :param length: pulse duration to define length of created pulse
+    :param end: end time of constant pulse
+    :param start: start time of constant pulse
     :param amp: amplitude of pulse
+    :param phase: phase of the constant pulse
     """
-    def __init__(self, frequency: float, length: float, phase: float=0, amp: float=1, samples: int=1000) -> None:
-        super().__init__(frequency, length, amp, samples)
+    def __init__(self, frequency: float, end: float, start: float=0,
+                 amp: float=1, samples: int=1000, phase: float=0) -> None:
+        super().__init__(frequency, end, start, amp, samples)
         self.phase = phase
-        inphase = np.cos(self.frequency * self.t * (2 * np.pi) + phase)
-        quadrature = np.sin(self.frequency * self.t * (2 * np.pi) + phase)
-        self.inphase, self.quadrature = amp * inphase, amp * quadrature
+        inphase = self.pulse_function(self.t).real
+        quadrature = self.pulse_function(self.t).imag
+        self.inphase, self.quadrature = inphase, quadrature
+        self.type = PulseType.CONSTANT
+        self.pulse_func_list.append(self.pulse_function)
+
+    def pulse_function(self, t: float) -> float:
+        '''Returns the function for a constant pulse'''
+        return self.amp * np.exp(1j * self.frequency * t * (2 * np.pi) + self.phase)
 
 
-class WaveformGenerator:
-    """
-    A simple waveform generator to create custom pulses
-    """
-    def __init__(self) -> None:
-        pass
-
-    def gaussian_pulse(self, frequency: float, length: float, amp: float = 1, samples: int=1000) -> Pulse:
-        """
-        Creates and returns a new constant pulse based on user input
-
-        :param frequency: the frequency of the pulse to be created
-        :param length: length of pulse to be created
-        :param amp: amplitude of pulse
-        :return: resultant pulse
-        """
-        pulse = GaussianPulse(frequency, length, amp, samples)
-        return pulse
-    
-    def constant_pulse(self, frequency: float, length: float, phase: float=0, amp: float=1, samples: int=1000) -> Pulse:
-        """
-        Creates and returns a new constant pulse based on user input
-
-        :param frequency: the frequency of the pulse to be created
-        :param length: length of pulse to be created
-        :param phase: phase of constant waveform
-        :param amp: amplitude of pulse
-        :return: resultant pulse
-        """
-        pulse = ConstantPulse(frequency, length, phase, amp, samples)
-        return pulse
-    
-    def empty_pulse(self, length: float, samples: int=1000) -> Pulse:
-        """
-        Creates and returns a new empty pulse based on user input
-        
-        :param length: the length of empty pulse to be created
-        :return: resultant pulse
-        """
-        pulse = EmptyPulse(length, samples)
-        return pulse
-
-    def concat(self, *pulses: Pulse) -> Pulse:
-        """
-        Concatenates an arbitrary number of pulses together
-        
-        :param pulses: the Pulse objects to be concatenated
-        :return: a new pulse train
-        """
-        if not all( isinstance(p, Pulse) for p in pulses):
-            raise TypeError('Concatenation requires all arguments be pulses')
-        
-        length = np.sum( [p.length for p in pulses] )
-        pulse = Pulse(frequency=0, length=length)
-        pulse_i, pulse_q = np.array([p.inphase for p in pulses]), np.array([p.quadrature for p in pulses])
-        pulse_t = np.array([p.t for p in pulses])
-
-        pulse.inphase = list(chain.from_iterable(pulse_i))
-        pulse.quadrature = list(chain.from_iterable(pulse_q))
-
-        t = pulse_t.flatten()
-
-        for i in range(len(t)-1):
-            if t[i+1] < t[i]:
-                t[i+1:] += t[i]-t[i+1]
-        pulse.t = t
-
-        return pulse
-        
-    def add(self, *pulses: Pulse) -> Pulse:
-        """Adds pulses together by superimposing their waveforms. Each pulse must have the same number
-        of sample points.
-        
-        :param pulses: the function accepts an arbitrary number of pulses to string add
-        :return: the sum of all pulses passed in to the function"""
-        lengths = np.array([len(p.inphase) for p in pulses])      
-
-        if not np.all(lengths == lengths[0]):
-            raise WaveformException('Pulses with different numbers of sample points may not be superimposed')
-        
-        return np.sum(pulses, axis=0)
-            
-# @dataclass
-class PulseTrain:
-    def __init__(self) -> None:
-        self.train = []
-    
-    def concat(Pulse):
-        pass
-
-
-class Concat:
-    pass
-
-
-class SimpleADCBox:
-    pass
-
-if __name__ == '__main__':
-
-
-    gen = WaveformGenerator()
-
-    e = gen.empty_pulse(2)
-    g = gen.gaussian_pulse(frequency=1, length=6, amp=2)
-    w1 = gen.concat(e, 5*g, e, e, e, e, e, 2*g, g, 0.5*g, 3*g, 88*e)
-    w2 = gen.constant_pulse(frequency=20, length=20, amp=0.1, samples = 12000)
-    w3 = w1 + w2
-    w3.plot()
-
-    
-    
+if __name__=='__main__':
+    params = {
+        'frequency': 5,
+        'end': 5,
+        'amp': 1
+    }
+    p1 = Pulse.create(pulse_type='constant', params=params)
+    p2 = GaussianPulse(frequency=2, end=5, amp=1)
+    p3 = p1 + p2
+    print(p3.frequency)
+    p3.plot()

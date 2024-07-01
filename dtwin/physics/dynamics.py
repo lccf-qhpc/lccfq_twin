@@ -4,10 +4,11 @@ __author__ = "Santiago Nunez-Corrales, Oliver Wolff"
 __copyright__ = "Copyright 2024, University of Illinois Urbana-Champaign"
 
 import numpy as np
-from typing import Dict
+from typing import Dict, List
 from scipy.constants import hbar, k
 from dtwin.physics.base import AbstractQuantumDevice
 from dtwin.system.exceptions import QuantumDynamicsException
+from dtwin.instruments.pulses import Pulse
 from qutip import (qeye, tensor, coherent , ket2dm, smesolve, lindblad_dissipator,
                    liouvillian, parallel_map, spre, spost, expect, Qobj, destroy)
 from qutip.solver import Result
@@ -279,6 +280,38 @@ class Dynamics:
 
         # Configure Langevin functions
         self.__langevin_setup()
+
+    def add_drive(self, pulse: Pulse):
+        """
+        Returns the dressed Hamiltonian with a drive term. Uses interaction Hamiltonian between
+        cavity and microwave drive from section IV.F in
+
+        Alexandre Blais, Arne L. Grimsmo, S.M. Girvin, and Andreas Wallraff
+        Rev. Mod. Phys. 93, 025005
+
+        and section 12.1.4 in
+
+        Steck, Daniel Adam. Quantum and Atom Optics 2007.
+
+        :param pulse: Pulse that is used to drive the cavity
+        :return: the dressed Hamiltonian with added drive
+        """
+        if not all(pulse.t == self.__timespan):
+            raise QuantumDynamicsException('Drive pulse and dynamics timespans are not equivalent')
+
+        drive_freq = pulse.frequency
+        kappa = self.__device.params['bath']['decay_rate']
+
+        # define creation operator and cast it to a quantum object
+        a = tensor(Qobj(self.system['resonator'].annihilation_operator()), qeye(self.__device.get_param('ndim_t')))
+
+        def __drive_time_dep(t):
+            return pulse.pulse_function(t) * (a * np.exp(1j * drive_freq * t)
+                                              + a.dag() * np.exp(-1j * drive_freq * t))
+
+        H1 = hbar * np.sqrt(kappa)
+        H = [self.__device.dressed_H, [H1, __drive_time_dep]]
+        return H
 
     def do_shot(self) -> Result:
         """

@@ -15,7 +15,7 @@
       "ndim_t": 2
     },
     "coupling": {
-      "Cg": 0.05
+      "g": 0.05
     }
   },
   "dynamics": {

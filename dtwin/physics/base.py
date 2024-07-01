@@ -39,6 +39,7 @@ class AbstractQuantumDevice(ABC):
         self.bare_H = None
         self.dressed_H = None
         self.ops = None
+        self.g = None
 
         # Define a system, not initialized at the start
         self.system = None
