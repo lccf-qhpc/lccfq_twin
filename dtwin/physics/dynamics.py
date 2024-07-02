@@ -3,6 +3,8 @@
 __author__ = "Santiago Nunez-Corrales, Oliver Wolff"
 __copyright__ = "Copyright 2024, University of Illinois Urbana-Champaign"
 
+import qutip
+import qutip_jax
 import numpy as np
 from typing import Dict, List
 from scipy.constants import hbar, k
@@ -12,6 +14,9 @@ from dtwin.instruments.pulses import Pulse
 from qutip import (qeye, tensor, coherent , ket2dm, smesolve, lindblad_dissipator,
                    liouvillian, parallel_map, spre, spost, expect, Qobj, destroy)
 from qutip.solver import Result
+
+# Use JAX when present as the default GPU numerical implementation
+qutip.settings.core["default_dtype"] = "jax"
 
 
 class Dynamics:
@@ -341,28 +346,5 @@ class Dynamics:
             self.__eops,
             ntraj=1,
             heterodyne=True,
-            options = options
+            options=options
         )
-
-        # return general_stochastic(
-        #     ket2dm(self.__rho_0),
-        #     self.__timespan,
-        #     self.__langevin['d1'],
-        #     self.__langevin['d2'],
-        #     e_ops=self.__eops,
-        #     len_d2=2,
-        #     ntraj=1,
-        #     nsubsteps=self.__sub_samples,
-        #     solver=self.__solver,
-        #     # We use these coefficients as an approximation to a much more complicated Lindblad equation for the
-        #     # general case.
-        #     #
-        #     # See Eq. 46 in:
-        #     #
-        #     # Isar, A., Sandulescu, A. and Scheid, W., 2003. Lindblad master equation for the damped harmonic oscillator
-        #     # with deformed dissipation. Physica A: Statistical Mechanics and its Applications, 322, pp.233-246.
-        #     dW_factors=[np.sqrt(self.__decay_rate/2), np.sqrt(self.__decay_rate/2)],
-        #     m_ops=[spre(self.__x), spre(self.__y)],
-        #     store_measurements=True,
-        #     map_func=parallel_map
-        # )
