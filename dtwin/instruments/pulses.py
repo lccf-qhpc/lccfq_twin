@@ -195,7 +195,7 @@ class EmptyPulse(Pulse):
     :param start: start time of empty pulse
     """
     def __init__(self, end: float, start: float=0, samples: int=1000) -> None:
-        super().__init__(frequency=0, end=end, start=start, samples=samples)
+        super().__init__(frequency=0, end=end, start=start, amp=0, samples=samples)
         self.inphase = self.pulse_function(self.t).real
         self.quadrature = self.pulse_function(self.t).imag
         self.type = PulseType.EMPTY
@@ -214,7 +214,7 @@ class GaussianPulse(Pulse):
     :param end: end time of Gaussian pulse
     :param start: start time of Gaussian pulse
     :param amp: amplitude of pulse
-    :param nsigma: how many standard deviations to include in the pulse
+    :param nsigma: standard deviations (on one side of mean) to include in the pulse
     :param phase: phase of the Gaussian pulse
     """
     def __init__(self, frequency: float, end: float, start: float=0,
