@@ -27,6 +27,28 @@
       "decay_rate": 0.05,
       "avg_nth": 0.068
     },
+    "pulses": {
+      "constant": {
+        "frequency": 3,
+        "end": 5,
+        "amp": 3
+      },
+      "gaussian": {
+        "frequency": 2,
+        "end": 5,
+        "nsigma": 6
+      }
+    },
+    "signal_processors": {
+      "attenuator": {
+        "attenuation": 30
+      },
+      "amplifier": {
+        "amplification": 30,
+        "noise_temp": 4,
+        "bandwidth": 5
+      }
+    },
     "solver": {
       "sub_samples": 50,
       "draft": false
