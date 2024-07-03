@@ -139,25 +139,40 @@ class Pulse:
         pulse.pulse_func_list.extend(other.pulse_func_list)
         return pulse
     
-    def __mul__(self, c):
+    def __mul__(self, other):
         """
-        Function to multiply amplitude of pulses. 
+        Function to multiply waveforms together. 
         
-        :param c: Factor amplitude is multiplied by
-        :return: Original pulse with scaled amplitude
+        :param other: Another pulse to be multiplied with self
+        :return: Multiplied-together waveforms
         """
-        if not (isinstance(c, float) or isinstance(c, int)):
-            raise WaveformException(f'* may not be used between Pulse and object of type {type(c)}')
+        if not isinstance(other, Pulse) :
+            raise WaveformException(f'+ may not be used between Pulse and object of type {type(other)}')
+        
+        if not (
+            len(self.inphase) == len(other.inphase) and
+            len(self.quadrature) == len(other.quadrature)
+        ):
+            raise WaveformException('Pulses with different numbers of sample points may not be superimposed')
 
-        pulse = Pulse(frequency=self.frequency, length=self.length, amp=c*self.amp)
-        pulse.inphase = c * self.inphase
-        pulse.quadrature = c * self.quadrature
+        pulse = Pulse(
+            frequency=self.frequency + other.frequency,
+            end=self.end,
+            start=self.start,
+            amp=self.amp*other.amp
+        )
+        pulse.inphase = self.inphase * other.inphase
+        pulse.quadrature = self.quadrature * other.quadrature
         pulse.t = self.t
-        return pulse
 
-    def __rmul__(self, c):
-        return self * c
-    
+        def _prod_pulse_funcs(t):
+            re = self.pulse_function(t).real * other.pulse_function(t).real
+            im = self.pulse_function(t).imag * other.pulse_function(t).imag
+            return re + 1j * im
+
+        pulse.pulse_func_list.append(_prod_pulse_funcs)
+        return pulse
+        
     def pulse_function(self, t: float) -> float:
         '''Evaluates analytic value of pulse at given time'''
         if len(self.pulse_func_list) == 0:
@@ -166,6 +181,11 @@ class Pulse:
         for fun in self.pulse_func_list:
             res += fun(t)
         return res
+    
+    def scalar_multiply(self, c):
+        self.amp = self.amp * c
+        self.inphase = self.inphase * c
+        self.quadrature = self.quadrature * c
     
 class EmptyPulse(Pulse):
     """
@@ -253,15 +273,3 @@ class ConstantPulse(Pulse):
         '''Returns the function for a constant pulse'''
         return self.amp * np.exp(1j * self.frequency * t * (2 * np.pi) + self.phase)
 
-
-if __name__=='__main__':
-    params = {
-        'frequency': 5,
-        'end': 5,
-        'amp': 1
-    }
-    p1 = Pulse.create(pulse_type='constant', params=params)
-    p2 = GaussianPulse(frequency=2, end=5, amp=1)
-    p3 = p1 + p2
-    print(p3.frequency)
-    p3.plot()

@@ -32,7 +32,7 @@ class ProcessorType(Enum):
     '''Enum class for types of signal processors'''
     ATTENUATOR = 'attenuator'
     AMPLIFIER = 'amplifier'
-    IQMIXER = 'iqmixer'
+    MULTIPLIER = 'multiplier'
 
 
 class SignalProcessor:
@@ -55,13 +55,13 @@ class SignalProcessor:
         processor_type = {
             'attenuator': Attenuator,
             'amplifier': Amplifier,
-            'iqmixer': IQMixer
+            'multiplier': Multiplier
         }
 
         if not type in processor_type:
             raise ValueError(f'{type} is not a valid signal processor type')
 
-        if not params and not kwargs:
+        if not (params or kwargs) and not type == 'multiplier':
             raise SignalProcessorException('Parameters needed to create processor')
 
         if params:
@@ -116,7 +116,22 @@ class Amplifier(SignalProcessor):
         signal.quadrature += np.random.normal(0, np.sqrt(noise_amp), len(signal.quadrature)) # adding noise to quadrature signal
 
 
-# TODO: Implement class
-class IQMixer:
-    '''IQ Mixer class that will modulate input signals'''
-    pass
+class Multiplier(SignalProcessor):
+    '''Signal multiplier class to modulate input signals'''
+    def __init__(self) -> None:
+        super().__init__()
+        self.type = ProcessorType.MULTIPLIER
+
+    def modulate_signals(p1: Pulse, p2: Pulse) -> Pulse:
+        '''Create a modulated pulse from p1 and p2
+        :param p1: pulse to be modulated
+        :param p2: pulse to be modulated
+        :return: modulated pulse'''
+        if not all (p1.t==p2.t):
+            raise SignalProcessorException('Cannot modulate signals defined'
+                                           ' over different time spans')
+        if not (isinstance(p1, Pulse) and isinstance(p2, Pulse)):
+            raise SignalProcessorException(f'Cannot modulate objects of type {type(p1)} with'
+                                           ' objects of type {type(p2)}.')
+        return p1 * p2
+        
