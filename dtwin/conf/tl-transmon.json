@@ -16,16 +16,6 @@
     },
     "coupling": {
       "g": 0.05
-    }
-  },
-  "dynamics": {
-    "state": {
-      "type": "coherent",
-      "eval_rho0": 1.0
-    },
-    "bath": {
-      "decay_rate": 0.05,
-      "avg_nth": 0.068
     },
     "pulses": {
       "constant": {
@@ -48,6 +38,16 @@
         "noise_temp": 4,
         "bandwidth": 5
       }
+    }
+  },
+  "dynamics": {
+    "state": {
+      "type": "coherent",
+      "eval_rho0": 1.0
+    },
+    "bath": {
+      "decay_rate": 0.05,
+      "avg_nth": 0.068
     },
     "solver": {
       "sub_samples": 50,
