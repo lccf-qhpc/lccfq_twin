@@ -11,11 +11,13 @@ def has_min_necessary_attributes(p):
     else:
         return False
     
+
 def correct_length(p):
     if p.end-p.start == p.length:
         return True
     else:
         return False
+
 
 def test_empty_pulse_attrs(p=None):
     if not p:
@@ -25,6 +27,7 @@ def test_empty_pulse_attrs(p=None):
     assert p.frequency == 0
     assert correct_length(p)
     assert p.type == PulseType.EMPTY
+
 
 def test_gaussian_pulse_attrs(p=None):
     if not p:
@@ -38,6 +41,7 @@ def test_gaussian_pulse_attrs(p=None):
     assert correct_length(p)
     assert p.type == PulseType.GAUSSIAN
 
+
 def test_constant_pulse_attrs(p=None):
     if not p:
         p = ConstantPulse(
@@ -48,6 +52,7 @@ def test_constant_pulse_attrs(p=None):
     assert correct_length(p)
     assert hasattr(p, 'phase')
     assert p.type == PulseType.CONSTANT
+
 
 def test_dict_creation():
     empty_params = {'end': 4}
@@ -72,3 +77,18 @@ def test_dict_creation():
     test_constant_pulse_attrs(constant)
 
 
+def test_combining_pulses():
+    p1 = ConstantPulse(frequency=3, end=5, amp=2)
+    p2 = GaussianPulse(frequency=1, end=5, amp=1)
+    times = np.array([np.random.uniform(0, 5) for i in range(5)])
+
+    # p3 = p1 + p2
+    # assert all(p3.pulse_function(times) == (p1.pulse_function(times)
+    #                                     + p2.pulse_function(times)))
+    p4 = p1 * p2
+
+    print(p4.pulse_function(times))
+    print(p1.pulse_function(times)+p2.pulse_function(times))
+    assert all(p4.pulse_function(times) == (p1.pulse_function(times)
+                                        * p2.pulse_function(times)))
+    
