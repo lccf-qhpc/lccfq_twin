@@ -23,11 +23,16 @@ def watts_to_dBm(watts: float) -> float:
     return 10 * np.log10(watts) + 30
 
 
+class SignalProcessorException(Exception):
+    def __init__(self, error: str) -> None:
+        super().__init__('Signal Processor Exception:', error)
+
+
 class ProcessorType(Enum):
     '''Enum class for types of signal processors'''
     ATTENUATOR = 'attenuator'
     AMPLIFIER = 'amplifier'
-    IQMIXER = 'iqmixer'
+    MULTIPLIER = 'multiplier'
 
 
 class SignalProcessor:
@@ -40,22 +45,29 @@ class SignalProcessor:
         self.bandwidth = None
     
     @staticmethod
-    def create(type: str, **kwargs) -> 'SignalProcessor':
+    def create(type: str, params: dict=None, **kwargs) -> 'SignalProcessor':
         '''Factory method to create a signal processor.
         If creating amplifier: `gain`, `noise_temp`, `bandwidth` are required.
         If creating attenuator: `attenuation` is required.
         
-        :param type: type of signal processor'''
+        :param type: type of signal processor
+        :param params: optional dictionary to specify device parameters'''
         processor_type = {
             'attenuator': Attenuator,
             'amplifier': Amplifier,
-            'iqmixer': IQMixer
+            'multiplier': Multiplier
         }
 
-        if type in processor_type:
-            return processor_type[type](**kwargs)
-        else:
+        if not type in processor_type:
             raise ValueError(f'{type} is not a valid signal processor type')
+
+        if not (params or kwargs) and not type == 'multiplier':
+            raise SignalProcessorException('Parameters needed to create processor')
+
+        if params:
+            return processor_type[type](**params)
+        else:
+            return processor_type[type](**kwargs)
 
     @abstractmethod
     def apply(self, signal: Pulse) -> None:
@@ -63,7 +75,7 @@ class SignalProcessor:
 
 
 class Attenuator(SignalProcessor):
-    '''Attenuator class that will attenuate a given input signal. Attenuation value is given in dBm.
+    '''Attenuator class that will attenuate a given input signal. Attenuation value is given in dB.
 
     :param attenuation: attenuation value in dB'''
     def __init__(self, attenuation: float) -> None:
@@ -79,7 +91,7 @@ class Attenuator(SignalProcessor):
 
 
 class Amplifier(SignalProcessor):
-    '''Amplifier class that will amplify a given input signal. Gain value is given in dBm.
+    '''Amplifier class that will amplify a given input signal. Gain value is given in dB.
     
     :param gain: gain value in dB
     :param noise_temp: noise temperature spec in Kelvin
@@ -104,6 +116,22 @@ class Amplifier(SignalProcessor):
         signal.quadrature += np.random.normal(0, np.sqrt(noise_amp), len(signal.quadrature)) # adding noise to quadrature signal
 
 
-# TODO: Implement class
-class IQMixer:
-    pass
+class Multiplier(SignalProcessor):
+    '''Signal multiplier class to modulate input signals'''
+    def __init__(self) -> None:
+        super().__init__()
+        self.type = ProcessorType.MULTIPLIER
+
+    def modulate_signals(p1: Pulse, p2: Pulse) -> Pulse:
+        '''Create a modulated pulse from p1 and p2
+        :param p1: pulse to be modulated
+        :param p2: pulse to be modulated
+        :return: modulated pulse'''
+        if not all (p1.t==p2.t):
+            raise SignalProcessorException('Cannot modulate signals defined'
+                                           ' over different time spans')
+        if not (isinstance(p1, Pulse) and isinstance(p2, Pulse)):
+            raise SignalProcessorException(f'Cannot modulate objects of type {type(p1)} with'
+                                           ' objects of type {type(p2)}.')
+        return p1 * p2
+        
