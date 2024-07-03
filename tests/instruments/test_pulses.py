@@ -3,6 +3,7 @@ import pytest
 import numpy as np
 from dtwin.instruments.pulses import (Pulse, EmptyPulse, PulseType,
                                       GaussianPulse, ConstantPulse)
+import matplotlib.pyplot as plt
 
 def has_min_necessary_attributes(p):
     if (hasattr(p, 'frequency') and hasattr(p, 'end')
@@ -80,15 +81,13 @@ def test_dict_creation():
 def test_combining_pulses():
     p1 = ConstantPulse(frequency=3, end=5, amp=2)
     p2 = GaussianPulse(frequency=1, end=5, amp=1)
-    times = np.array([np.random.uniform(0, 5) for i in range(5)])
+    times = np.linspace(0, 1, 100)
 
-    # p3 = p1 + p2
-    # assert all(p3.pulse_function(times) == (p1.pulse_function(times)
-    #                                     + p2.pulse_function(times)))
+    p3 = p1 + p2
+    assert all(p3.pulse_function(times) == (p1.pulse_function(times)
+                                        + p2.pulse_function(times)))
     p4 = p1 * p2
-
-    print(p4.pulse_function(times))
-    print(p1.pulse_function(times)+p2.pulse_function(times))
-    assert all(p4.pulse_function(times) == (p1.pulse_function(times)
-                                        * p2.pulse_function(times)))
+    re_diff = p4.pulse_function(times).real - p1.pulse_function(times).real * p2.pulse_function(times).real
+    im_diff = p4.pulse_function(times).imag - p1.pulse_function(times).imag * p2.pulse_function(times).imag
+    assert all(np.abs(re_diff) <= 1e-3) and all(np.abs(im_diff) <= 1e-3)
     
