@@ -33,9 +33,9 @@ class TLineTransmonDevice(AbstractQuantumDevice):
         self.resonator_frequency = None
 
         # Setup the system internally
-        self.__setup_system()
+        self.setup_system()
 
-    def __setup_system(self) -> None:
+    def setup_system(self) -> None:
         """
         Prepare a system composed of a resonator for the transmission line
         and a transmon
@@ -46,14 +46,14 @@ class TLineTransmonDevice(AbstractQuantumDevice):
         # Specify the system
         self.system = {
             'resonator': scq.Oscillator(
-                E_osc = self.params['resonator']['Eres'],
-                truncated_dim = self.params['resonator']['ndim_r']
+                E_osc = self.params['device']['resonator']['Eres'],
+                truncated_dim = self.params['device']['resonator']['ndim_r']
             ),
             'transmon': scq.Transmon(
-                EJ = self.params['transmon']['EJ'],
-                EC = self.params['transmon']['EC'],
-                ng = self.params['transmon']['ng'],
-                truncated_dim = self.params['transmon']['ndim_t'],
+                EJ = self.params['device']['transmon']['EJ'],
+                EC = self.params['device']['transmon']['EC'],
+                ng = self.params['device']['transmon']['ng'],
+                truncated_dim = self.params['device']['transmon']['ndim_t'],
                 evals_method = 'evals_jax_dense',
                 esys_method = 'esys_jax_dense'
             )
