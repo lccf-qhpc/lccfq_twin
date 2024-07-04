@@ -78,6 +78,12 @@ def test_dict_creation():
     test_constant_pulse_attrs(constant)
 
 
+def test_manual_creation():
+    test_empty_pulse_attrs()
+    test_gaussian_pulse_attrs()
+    test_constant_pulse_attrs()
+
+
 def test_combining_pulses():
     p1 = ConstantPulse(frequency=3, end=5, amp=2)
     p2 = GaussianPulse(frequency=1, end=5, amp=1)

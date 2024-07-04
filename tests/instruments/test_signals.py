@@ -33,10 +33,11 @@ def has_min_necessary_attrs(a):
         return False
 
 
-def test_amplifier():
+def test_amplifier(amp=None):
     '''Test Amplifier class'''
-    gain = 30
-    amp = Amplifier(gain=gain, noise_temp=4, bandwidth=1e9)
+    if not amp:
+        gain = 30
+        amp = Amplifier(gain=gain, noise_temp=4, bandwidth=1e9)
     assert has_min_necessary_attrs(amp)
 
     amp_i = 0.1
@@ -46,10 +47,11 @@ def test_amplifier():
     assert np.isclose(pulse.amp, amp_f)
 
 
-def test_attenuator():
+def test_attenuator(att=None):
     '''Test Attenuator class'''
-    att = 10
-    atten = Attenuator(attenuation=att)
+    if not att:
+        att = 10
+        atten = Attenuator(attenuation=att)
     assert has_min_necessary_attrs(atten)
 
     att_i = 0.1
@@ -58,3 +60,24 @@ def test_attenuator():
     att_f = np.sqrt(dBm_to_watts((watts_to_dBm(att_i**2 / IMPEDANCE) - att)) * IMPEDANCE)
     assert np.isclose(pulse.amp, att_f)
 
+
+def test_manual_creation():
+    '''Test manual creation of signal processors'''
+    test_amplifier()
+    test_attenuator()
+
+
+def test_dict_creation():
+    amp_params = {
+        'gain': 30,
+        'noise_temp': 4,
+        'bandwidth': 1e9
+    }
+    atten_params = {
+        'attenuation': 10
+    }
+    amp = SignalProcessor.create('amplifier', **amp_params)
+    atten = SignalProcessor.create('attenuator', **atten_params)
+
+    assert has_min_necessary_attrs(amp)
+    assert has_min_necessary_attrs(atten)

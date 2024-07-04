@@ -1,0 +1,64 @@
+{
+  "name": "test-setup",
+  "location": "localhost",
+  "type": "tl-transmon",
+  "device": {
+    "name": "fake-vanilla",
+    "resonator": {
+      "Eres": 1.0,
+      "ndim_r": 20
+    },
+    "transmon": {
+      "EC": 5.0,
+      "EJ": 30.0,
+      "ng": 0.0,
+      "ndim_t": 2
+    },
+    "coupling": {
+      "g": 0.05
+    },
+    "pulses": {
+      "constant": {
+        "frequency": 3,
+        "end": 5,
+        "amp": 3
+      },
+      "gaussian": {
+        "frequency": 2,
+        "end": 5,
+        "nsigma": 6
+      }
+    },
+    "signal_processors": {
+      "attenuator": {
+        "attenuation": 30
+      },
+      "amplifier": {
+        "amplification": 30,
+        "noise_temp": 4,
+        "bandwidth": 5
+      }
+    }
+  },
+  "dynamics": {
+    "state": {
+      "type": "coherent",
+      "eval_rho0": 1.0
+    },
+    "bath": {
+      "decay_rate": 0.05,
+      "avg_nth": 0.068
+    },
+    "solver": {
+      "sub_samples": 50,
+      "draft": false
+    }
+  },
+  "service": {
+    "port": 4005
+  },
+  "runtime": {
+    "gpu": "autodetect",
+    "instances": 10
+  }
+}
