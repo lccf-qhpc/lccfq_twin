@@ -17,7 +17,9 @@
     },
     "coupling": {
       "g": 0.05
-    },
+    }
+  },
+  "signals": {
     "pulses": {
       "constant": {
         "frequency": 3,
