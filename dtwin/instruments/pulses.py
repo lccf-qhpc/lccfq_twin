@@ -122,7 +122,7 @@ class Pulse:
         ):
             raise WaveformException('Pulses with different numbers of sample points may not be superimposed')
         
-        if not self.t[-1]==other.t[-1]:
+        if not self.t[0] == other.t[0] and self.t[-1]==other.t[-1]:
             raise WaveformException('Superimposed pulses must be defined over the same time span')
         
         nsigma = self.nsigma if self.nsigma is not None else other.nsigma
@@ -154,6 +154,9 @@ class Pulse:
             len(self.quadrature) == len(other.quadrature)
         ):
             raise WaveformException('Pulses with different numbers of sample points may not be superimposed')
+        
+        if not self.t[0] == other.t[0] and self.t[-1]==other.t[-1]:
+            raise WaveformException('Multiplied pulses must be defined over the same time span')
 
         pulse = Pulse(
             frequency=self.frequency + other.frequency,
