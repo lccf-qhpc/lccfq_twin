@@ -4,7 +4,7 @@ __author__ = "Santiago Nunez-Corrales, Oliver Wolff"
 __copyright__ = "Copyright 2024, University of Illinois Urbana-Champaign"
 
 import qutip
-import qutip_jax
+# import qutip_jax
 import numpy as np
 from typing import Dict, List
 from scipy.constants import hbar, k
