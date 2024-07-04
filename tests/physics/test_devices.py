@@ -2,7 +2,7 @@ import pytest
 import os
 import json
 from dtwin.physics.devices import TLineTransmonDevice
-from dtwin.physics.dynamics import Dynamics
+# from dtwin.physics.dynamics import Dynamics
 
 path = os.path.abspath(os.path.join(os.path.dirname(__file__), '../../dtwin/conf/tl-transmon.json'))
 
