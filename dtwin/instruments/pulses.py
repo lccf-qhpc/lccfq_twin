@@ -93,6 +93,8 @@ class Pulse:
         
         plt.plot(self.t, self.inphase, label = 'in-phase component')
         plt.plot(self.t, self.quadrature, label = 'quadrature component')
+        plt.xlabel('Time (s)')
+        plt.ylabel('Amplitude')
         plt.legend()
         plt.show()
         
