@@ -12,10 +12,35 @@
       "EC": 5.0,
       "EJ": 30.0,
       "ng": 0.0,
-      "ndim_t": 2
+      "ndim_t": 2,
+      "ncut": 30
     },
     "coupling": {
       "g": 0.05
+    }
+  },
+  "signals": {
+    "pulses": {
+      "constant": {
+        "frequency": 3,
+        "end": 5,
+        "amp": 3
+      },
+      "gaussian": {
+        "frequency": 2,
+        "end": 5,
+        "nsigma": 6
+      }
+    },
+    "signal_processors": {
+      "attenuator": {
+        "attenuation": 30
+      },
+      "amplifier": {
+        "amplification": 30,
+        "noise_temp": 4,
+        "bandwidth": 5
+      }
     }
   },
   "dynamics": {

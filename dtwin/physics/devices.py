@@ -33,9 +33,9 @@ class TLineTransmonDevice(AbstractQuantumDevice):
         self.resonator_frequency = None
 
         # Setup the system internally
-        self.__setup_system()
+        self.setup_system()
 
-    def __setup_system(self) -> None:
+    def setup_system(self) -> None:
         """
         Prepare a system composed of a resonator for the transmission line
         and a transmon
@@ -46,14 +46,15 @@ class TLineTransmonDevice(AbstractQuantumDevice):
         # Specify the system
         self.system = {
             'resonator': scq.Oscillator(
-                E_osc = self.params['resonator']['Eres'],
-                truncated_dim = self.params['resonator']['ndim_r']
+                E_osc = self.params['device']['resonator']['Eres'],
+                truncated_dim = self.params['device']['resonator']['ndim_r']
             ),
             'transmon': scq.Transmon(
-                EJ = self.params['transmon']['EJ'],
-                EC = self.params['transmon']['EC'],
-                ng = self.params['transmon']['ng'],
-                truncated_dim = self.params['transmon']['ndim_t'],
+                EJ = self.params['device']['transmon']['EJ'],
+                EC = self.params['device']['transmon']['EC'],
+                ng = self.params['device']['transmon']['ng'],
+                ncut = self.params['device']['transmon']['ncut'],
+                truncated_dim = self.params['device']['transmon']['ndim_t'],
                 evals_method = 'evals_jax_dense',
                 esys_method = 'esys_jax_dense'
             )
@@ -62,15 +63,15 @@ class TLineTransmonDevice(AbstractQuantumDevice):
         # Use these elements to generate the Hilbert space
         self.hspace = scq.HilbertSpace(
             [self.system['resonator'], self.system['transmon']],
-            evals_method='evals_jax_dense',
-            esys_method='esys_jax_dense'
+            # evals_method='evals_jax_dense',
+            # esys_method='esys_jax_dense'
         )
 
         # Extract the bare Hamiltonian
         self.bare_H = self.hspace.bare_hamiltonian()
 
         # Add the coupling to the transmission line
-        self.g = self.params['coupling']['g']
+        self.g = self.params['device']['coupling']['g']
         self.hspace.add_interaction(
             g=self.g,
             op1=self.system['transmon'].n_operator,
@@ -85,11 +86,11 @@ class TLineTransmonDevice(AbstractQuantumDevice):
         self.hspace.generate_lookup()
 
         # Define the frequency of the transmon
-        self.qubit_frequency = (np.sqrt(8 * self.params['transmon']['EJ'] * self.params['transmon']['EC'])
-                        - self.params['transmon']['EC']) / hbar
+        self.qubit_frequency = (np.sqrt(8 * self.params['device']['transmon']['EJ'] * self.params['device']['transmon']['EC'])
+                        - self.params['device']['transmon']['EC']) / hbar
         
         # Define the frequency of the resonator
-        self.resonator_frequency = self.params['resonator']['Eres'] / hbar
+        self.resonator_frequency = self.params['device']['resonator']['Eres'] / hbar
 
     def validate_params(self) -> bool:
         """
@@ -105,10 +106,14 @@ class TLineTransmonDevice(AbstractQuantumDevice):
             'Eres',
             'g',
             'ndim_t',
-            'ndim_r'
+            'ndim_r',
+            'ncut'
         ]
 
-        in_pars = set(self.params['resonator'].keys()).union(set(self.params['transmon'].keys()))
+        resonator_params = set(self.params['device']['resonator'].keys())
+        transmon_params = set(self.params['device']['transmon'].keys())
+        coupling_params = set(self.params['device']['coupling'].keys())
+        in_pars = resonator_params.union(transmon_params).union(coupling_params)
 
         if self.params is not None:
             return set(jc_params).symmetric_difference(in_pars) == set()

@@ -87,7 +87,11 @@ class Attenuator(SignalProcessor):
         '''Attenuates the input signal'''
         pwr_i = watts_to_dBm(signal.amp**2 / IMPEDANCE) # converting power of input signal to dBm
         pwr_f = pwr_i - self.attenuation # calculating power of output signal
-        signal.amp = np.sqrt(dBm_to_watts(pwr_f) * IMPEDANCE) # converting to voltage of output signal
+        amp = np.sqrt(dBm_to_watts(pwr_f) * IMPEDANCE) # converting to voltage of output signal
+        
+        signal.inphase = (amp / signal.amp) * signal.inphase # attenuating the in-phase and quadrature
+        signal.quadrature = (amp / signal.amp) * signal.quadrature
+        signal.amp = amp
 
 
 class Amplifier(SignalProcessor):
@@ -107,11 +111,15 @@ class Amplifier(SignalProcessor):
         '''Amplifies the input signal'''
         pwr_i = watts_to_dBm(signal.amp**2 / IMPEDANCE) # converting power of input signal to dBm
         pwr_f = pwr_i + self.gain # calculating power of output signal
-        signal.amp = np.sqrt(dBm_to_watts(pwr_f) * IMPEDANCE) # converting to voltage of output signal
+        amp = np.sqrt(dBm_to_watts(pwr_f) * IMPEDANCE) # converting to voltage of output signal
+
+        signal.inphase = (amp / signal.amp) * signal.inphase # amplifying the in-phase and quadrature
+        signal.quadrature = (amp / signal.amp) * signal.quadrature
+        signal.amp = amp
 
         noise_pwr = k * self.noise_temp * self.bandwidth # calculating noise power
         noise_amp = np.sqrt(noise_pwr * IMPEDANCE)
-        
+
         signal.inphase += np.random.normal(0, np.sqrt(noise_amp), len(signal.inphase)) # adding noise to in-phase signal
         signal.quadrature += np.random.normal(0, np.sqrt(noise_amp), len(signal.quadrature)) # adding noise to quadrature signal
 
