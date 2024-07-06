@@ -89,7 +89,7 @@ class Attenuator(SignalProcessor):
         pwr_f = pwr_i - self.attenuation # calculating power of output signal
         amp = np.sqrt(dBm_to_watts(pwr_f) * IMPEDANCE) # converting to voltage of output signal
         
-        signal.inphase = (amp / signal.amp) * signal.inphase
+        signal.inphase = (amp / signal.amp) * signal.inphase # attenuating the in-phase and quadrature
         signal.quadrature = (amp / signal.amp) * signal.quadrature
         signal.amp = amp
 
@@ -113,7 +113,7 @@ class Amplifier(SignalProcessor):
         pwr_f = pwr_i + self.gain # calculating power of output signal
         amp = np.sqrt(dBm_to_watts(pwr_f) * IMPEDANCE) # converting to voltage of output signal
 
-        signal.inphase = (amp / signal.amp) * signal.inphase
+        signal.inphase = (amp / signal.amp) * signal.inphase # amplifying the in-phase and quadrature
         signal.quadrature = (amp / signal.amp) * signal.quadrature
         signal.amp = amp
 
