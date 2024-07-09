@@ -130,16 +130,18 @@ class Multiplier(SignalProcessor):
         super().__init__()
         self.type = ProcessorType.MULTIPLIER
 
-    def modulate_signals(p1: Pulse, p2: Pulse) -> Pulse:
+    def modulate_signals(self, pulses) -> Pulse:
         '''Create a modulated pulse from p1 and p2
-        :param p1: pulse to be modulated
-        :param p2: pulse to be modulated
+        :param *pulses: pulses to be modulated
         :return: modulated pulse'''
-        if not all (p1.t==p2.t):
-            raise SignalProcessorException('Cannot modulate signals defined'
-                                           ' over different time spans')
-        if not (isinstance(p1, Pulse) and isinstance(p2, Pulse)):
-            raise SignalProcessorException(f'Cannot modulate objects of type {type(p1)} with'
-                                           ' objects of type {type(p2)}.')
-        return p1 * p2
+
+        if not all([isinstance(p, Pulse) for p in pulses]):
+            raise SignalProcessorException(f'All signals must be of type Pulse.')
+        if not all([np.array_equal(p.t, pulses[0].t) for p in pulses[1:]]):
+            raise SignalProcessorException(f'All signals must be defined over the same time domain.')
+
+        result = pulses[0]
+        for p in pulses[1:]:
+            result = result * p
         
+        return result
