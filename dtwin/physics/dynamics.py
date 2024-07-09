@@ -172,7 +172,7 @@ class Dynamics:
 
         # Set the initial state. At present, we only provide coherent states with a given
         # eigenvalue. In the future, we will provide Fock states and more alternatives.
-        if 'coherent' in params['dynamics']['state'].keys():
+        if 'coherent' in params['dynamics']['state'].values():
             self.__eval_rho_0 = params['dynamics']['state']['eval_rho0']
         else:
             raise QuantumDynamicsException('Undefined type of initial state')
