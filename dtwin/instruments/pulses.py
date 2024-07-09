@@ -233,8 +233,8 @@ class GaussianPulse(Pulse):
         #                                 retquad=True,
         #                                 retenv=False)
         self.phase = phase
-        inphase = self.pulse_function(self.t).real
-        quadrature = self.pulse_function(self.t).imag
+        inphase = self.pulse_function(self.t-self.start).real
+        quadrature = self.pulse_function(self.t-self.start).imag
         self.inphase, self.quadrature = inphase, quadrature
         self.type = PulseType.GAUSSIAN
         self.pulse_func_list.append(self.pulse_function)
@@ -268,8 +268,8 @@ class ConstantPulse(Pulse):
                  amp: float=1, samples: int=1000, phase: float=0) -> None:
         super().__init__(frequency, end, start, amp, samples)
         self.phase = phase
-        inphase = self.pulse_function(self.t).real
-        quadrature = self.pulse_function(self.t).imag
+        inphase = self.pulse_function(self.t-self.start).real
+        quadrature = self.pulse_function(self.t-self.start).imag
         self.inphase, self.quadrature = inphase, quadrature
         self.type = PulseType.CONSTANT
         self.pulse_func_list.append(self.pulse_function)
