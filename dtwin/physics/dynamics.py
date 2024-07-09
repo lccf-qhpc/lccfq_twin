@@ -284,7 +284,7 @@ class Dynamics:
             np.sqrt(self.__decay_rate * (1 + self.__avg_nth)) * self.__a,
             np.sqrt(self.__decay_rate * self.__avg_nth) * self.__a.dag(),
         ]
-        self.__eops = [self.__sigmam.dag() * self.__sigmam ,self.__a.dag() * self.__a, self.__x, self.__y]
+        self.__eops = [self.__sigmam.dag() * self.__sigmam, self.__a.dag() * self.__a, self.__x, self.__y]
 
         # Superoperators
         self.__L = liouvillian(self.__device.get_dressed_H())
