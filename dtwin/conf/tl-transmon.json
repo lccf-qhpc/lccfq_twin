@@ -22,13 +22,15 @@
   "signals": {
     "pulses": {
       "constant": {
-        "frequency": 3,
-        "end": 5,
+        "frequency": 3e9,
+        "end": 1e-8,
+        "start": 0,
         "amp": 3
       },
       "gaussian": {
-        "frequency": 2,
-        "end": 5,
+        "frequency": 50e6,
+        "end": 1e-8,
+        "start": 0,
         "nsigma": 3
       }
     },
