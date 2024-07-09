@@ -293,12 +293,12 @@ class Dynamics:
         # Configure Langevin functions
         self.__langevin_setup()
 
-    def __first_drive_term(self, t, args):
+    def first_drive_term(self, t, args):
         pulse = args['pulse']
         drive_freq = args['drive_freq']
         return pulse.pulse_function(t) * np.exp(1j * drive_freq * t)
     
-    def __second_drive_term(self, t, args):
+    def second_drive_term(self, t, args):
         pulse = args['pulse']
         drive_freq = args['drive_freq']
         return pulse.pulse_function(t) * np.exp(-1j * drive_freq * t)
@@ -330,7 +330,7 @@ class Dynamics:
         args = {'pulse': pulse, 'drive_freq': drive_freq}
         self.__args = args
 
-        H = [self.__device.dressed_H, [H1, self.__first_drive_term], [H2, self.__second_drive_term]]
+        H = [self.__device.dressed_H, [H1, self.first_drive_term], [H2, self.second_drive_term]]
         self.__device.dressed_H = H
 
     def do_shot(self) -> Result:
