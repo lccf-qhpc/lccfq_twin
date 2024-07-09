@@ -29,7 +29,7 @@
       "gaussian": {
         "frequency": 2,
         "end": 5,
-        "nsigma": 6
+        "nsigma": 3
       }
     },
     "signal_processors": {
@@ -55,7 +55,8 @@
     "solver": {
       "sub_samples": 50,
       "draft": false
-    }
+    },
+      "maxtime": 10
   },
   "service": {
     "port": 4005
