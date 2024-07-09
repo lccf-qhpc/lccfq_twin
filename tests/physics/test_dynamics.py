@@ -2,7 +2,7 @@ import pytest
 import os
 import json
 from dtwin.instruments.pulses import Pulse, GaussianPulse
-from dtwin.instruments.signals import SignalProcessor
+from dtwin.instruments.signals import SignalProcessor, Multiplier
 from dtwin.physics.devices import TLineTransmonDevice
 from dtwin.physics.dynamics import Dynamics
 
@@ -15,8 +15,15 @@ device = TLineTransmonDevice(params['name'], params)
 dynamics = Dynamics()
 dynamics.set_device(device)
 dynamics.set_from_params(params)
-maxtime = 1e-8
 
+pulse_types = params['signals']['pulses'].keys()
+pulse_params = params['signals']['pulses'].values()
+pulses = []
+
+for type, param in zip(pulse_types, pulse_params):
+    pulses.append(Pulse.create(type, param))
+
+pulse = Multiplier().modulate_signals()
 
 
 def has_proper_attrs(dynamics):
