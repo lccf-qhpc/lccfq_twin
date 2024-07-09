@@ -138,7 +138,7 @@ class Dynamics:
         """
         self.__sub_samples = subsamples
 
-    def set_timespan(self, maxtime: float, resolution: int = 1000) -> None:
+    def set_timespan(self, maxtime: float = None, resolution: int = 1000) -> None:
         """
         Configure and set the timespan for the program.
 
@@ -146,7 +146,10 @@ class Dynamics:
         :param resolution: number of samples, defaults to 1000
         :return:
         """
-        self.__timespan = np.linspace(0.0, maxtime, num=resolution, endpoint=True)
+        if maxtime is None:
+            self.maxtime = self.__device.params['dynamics']['maxtime']
+        else:
+            self.__timespan = np.linspace(0.0, maxtime, num=resolution, endpoint=True)
 
     def set_from_params(self, params: Dict) -> None:
         """
@@ -248,6 +251,9 @@ class Dynamics:
         """
         if self.__device is None:
             raise QuantumDynamicsException('Quantum device not configured.')
+        
+        # set timespan for dynamics under consideration
+        self.__timespan = self.set_timespan(self.__device.params['dynamics']['maxtime'])
 
         # Obtain Fock dimension of (parts of the) system
         ndim_r = self.__device.params['device']['resonator']['ndim_r']
