@@ -253,7 +253,8 @@ class Dynamics:
             raise QuantumDynamicsException('Quantum device not configured.')
         
         # set timespan for dynamics under consideration
-        self.__timespan = self.set_timespan(self.__device.params['dynamics']['maxtime'])
+        self.__timespan = self.set_timespan(self.__device.params['dynamics']['time']['maxtime'],
+                                            self.__device.params['dynamics']['time']['resolution'])
 
         # Obtain Fock dimension of (parts of the) system
         ndim_r = self.__device.params['device']['resonator']['ndim_r']
