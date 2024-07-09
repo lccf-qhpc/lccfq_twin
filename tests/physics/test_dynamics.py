@@ -12,22 +12,6 @@ with open(path, 'r') as f:
     params = json.load(f)
 
 device = TLineTransmonDevice(params['name'], params)
-dynamics = Dynamics()
-dynamics.set_device(device)
-dynamics.set_from_params(params)
-
-pulse_types = params['signals']['pulses'].keys()
-pulse_params = params['signals']['pulses'].values()
-pulses = []
-
-for type, param in zip(pulse_types, pulse_params):
-    pulses.append(Pulse.create(type, param))
-
-pulse = Multiplier().modulate_signals()
-
-
-def has_proper_attrs(dynamics):
-    pass
 
 
 def test_creation_given_device():
@@ -39,3 +23,18 @@ def test_creation_given_params():
     dynamics = Dynamics()
     dynamics.set_device(device)
     dynamics.set_from_params(params)
+
+
+def test_add_drive():
+    dynamics = Dynamics()
+    dynamics.set_device(device)
+
+    pulse_types = params['signals']['pulses'].keys()
+    pulse_params = params['signals']['pulses'].values()
+    pulses = []
+
+    for type, param in zip(pulse_types, pulse_params):
+        pulses.append(Pulse.create(type, param))
+
+    pulse = Multiplier().modulate_signals(pulses)
+    dynamics.add_drive(pulse)
