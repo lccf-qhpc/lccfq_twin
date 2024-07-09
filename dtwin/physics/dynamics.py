@@ -4,7 +4,7 @@ __author__ = "Santiago Nunez-Corrales, Oliver Wolff"
 __copyright__ = "Copyright 2024, University of Illinois Urbana-Champaign"
 
 import qutip
-# import qutip_jax
+import qutip_jax
 import numpy as np
 from typing import Dict, List
 from scipy.constants import hbar, k
@@ -158,29 +158,29 @@ class Dynamics:
         """
 
         # Set parameters of the thermal bath
-        self.__decay_rate = params['bath']['decay_rate']
+        self.__decay_rate = params['dynamics']['bath']['decay_rate']
 
         # Set temperature and average photon number depending on what is available
-        if 'avg_nth' in params['bath'].keys():
-            self.__avg_nth = params['bath']['avg_nth']
+        if 'avg_nth' in params['dynamics']['bath'].keys():
+            self.__avg_nth = params['dynamics']['bath']['avg_nth']
             self.__T = self.__temp_from_nth(self.__avg_nth)
-        elif 'T' in params['bath'].keys():
-            self.__T = params['bath']['T']
+        elif 'T' in params['dynamics']['bath'].keys():
+            self.__T = params['dynamics']['bath']['T']
             self.__avg_nth = self.__nth_from_temp(self.__T)
         else:
             raise QuantumDynamicsException('Thermal bath parameter missing')
 
         # Set the initial state. At present, we only provide coherent states with a given
         # eigenvalue. In the future, we will provide Fock states and more alternatives.
-        if 'coherent' in params['state'].keys():
-            self.__eval_rho_0 = params['state']['eval_rho0']
+        if 'coherent' in params['dynamics']['state'].keys():
+            self.__eval_rho_0 = params['dynamics']['state']['eval_rho0']
         else:
             raise QuantumDynamicsException('Undefined type of initial state')
 
         # Configure the solver. Based on execution data, `platen` will be the default. If
         # `draft` mode is active, we use Euler-Maruyama, which has a higher error for short
         # integration times (T < 150). For the moment, this is a user decision.
-        if params['solver']['draft']:
+        if params['dynamics']['solver']['draft']:
             self.__solver = 'euler-maruyama'
         else:
             self.__solver = 'platen'
@@ -196,7 +196,7 @@ class Dynamics:
         :param temp: temperature of the bath
         :return: average photon number
         """
-        return 1.0/(np.exp((hbar*self.__device['resonator'].params['Eres'])/(k*temp)) - 1)
+        return 1.0/(np.exp((self.__device.params['device']['resonator']['Eres'])/(k*temp)) - 1)
 
     def __temp_from_nth(self, nth: float) -> float:
         """
@@ -206,7 +206,7 @@ class Dynamics:
         :param nth: average photon number
         :return: temperature of the bath
         """
-        return -1.0*((hbar*self.__device['resonator'].params['Eres'])/(k))*np.log((1/nth) + 1)
+        return -1.0*((self.__device.params['device']['resonator']['Eres'])/(k))*np.log((1/nth) + 1)
 
     def __langevin_setup(self):
         """
@@ -250,29 +250,24 @@ class Dynamics:
             raise QuantumDynamicsException('Quantum device not configured.')
 
         # Obtain Fock dimension of (parts of the) system
-        ndim_r = self.__device.get_param('ndim_r')
-        ndim_t = self.__device.get_param('ndim_t')
+        ndim_r = self.__device.params['device']['resonator']['ndim_r']
+        ndim_t = self.__device.params['device']['transmon']['ndim_t']
 
         # Set initial $\rho$ state
         # TODO: investigate the impact of using 'analytic' vs 'operator'
         self.__rho_0 = coherent(ndim_r + ndim_t, np.sqrt(self.__eval_rho_0), method='analytic')
 
         # Adjusted operator from resonator
-        op = Qobj(self.__device.get_ops['resonator'])
+        op = Qobj(self.__device.get_ops()['resonator'])
         self.__a = tensor(op, qeye(ndim_t))
         self.__sigmam = tensor(qeye(ndim_r), destroy(ndim_t))
-
-        # FIXME: want to implement collapse operators for the transmon.
-        # Seems like scqubits doesn't implement these explicitly, so using generic ladder operators
-        # op_t = Qobj(self.__device.get_ops['transmon'])
-        # self.__n = tensor(qeye(ndim_r), op_t)
 
         # Operators in quadrature terms
         self.__x = self.__a + self.__a.dag()
         self.__y = -1.0j*(self.__a - self.__a.dag())
 
         # Collapse operators and expectation of operators
-        self.__cops = [tensor(destroy(ndim_r), destroy(ndim_t).dagger), tensor(destroy(ndim_r).dagger, destroy(ndim_t))]
+        self.__cops = [tensor(destroy(ndim_r), destroy(ndim_t).dag()), tensor(destroy(ndim_r).dag(), destroy(ndim_t))]
         self.__scops = [
             np.sqrt(self.__decay_rate * (1 + self.__avg_nth)) * self.__a,
             np.sqrt(self.__decay_rate * self.__avg_nth) * self.__a.dag(),
@@ -308,7 +303,7 @@ class Dynamics:
         kappa = self.__device.params['bath']['decay_rate']
 
         # define creation operator and cast it to a quantum object
-        a = tensor(Qobj(self.system['resonator'].annihilation_operator()), qeye(self.__device.get_param('ndim_t')))
+        a = tensor(Qobj(self.system['resonator'].annihilation_operator()), qeye(self.__device.params['device']['resonator']['ndim_r']))
 
         def __drive_time_dep(t):
             return pulse.pulse_function(t) * (a * np.exp(1j * drive_freq * t)
