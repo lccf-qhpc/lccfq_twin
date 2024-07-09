@@ -138,7 +138,7 @@ class Dynamics:
         """
         self.__sub_samples = subsamples
 
-    def set_timespan(self, maxtime: float = None, resolution: int = 1000) -> None:
+    def set_timespan(self, maxtime: float = None, resolution: int = None) -> None:
         """
         Configure and set the timespan for the program.
 
@@ -147,9 +147,9 @@ class Dynamics:
         :return:
         """
         if maxtime is None:
-            self.maxtime = self.__device.params['dynamics']['maxtime']
-        else:
-            self.__timespan = np.linspace(0.0, maxtime, num=resolution, endpoint=True)
+            maxtime = self.__device.params['dynamics']['time']['maxtime']
+            resolution = self.__device.params['dynamics']['time']['resolution']
+        self.__timespan = np.linspace(0, maxtime, resolution, endpoint=True)
 
     def set_from_params(self, params: Dict) -> None:
         """
@@ -253,8 +253,7 @@ class Dynamics:
             raise QuantumDynamicsException('Quantum device not configured.')
         
         # set timespan for dynamics under consideration
-        self.__timespan = self.set_timespan(self.__device.params['dynamics']['time']['maxtime'],
-                                            self.__device.params['dynamics']['time']['resolution'])
+        self.set_timespan()
 
         # Obtain Fock dimension of (parts of the) system
         ndim_r = self.__device.params['device']['resonator']['ndim_r']
@@ -303,22 +302,19 @@ class Dynamics:
         :param pulse: Pulse that is used to drive the cavity
         :return: the dressed Hamiltonian with added drive
         """
-        if not all(pulse.t == self.__timespan):
-            raise QuantumDynamicsException('Drive pulse and dynamics timespans are not equivalent')
+        if pulse.t[-1] > self.__timespan[-1]:
+            raise QuantumDynamicsException('Drive pulse is longer than the timespan.')
 
         drive_freq = pulse.frequency
-        kappa = self.__device.params['bath']['decay_rate']
-
-        # define creation operator and cast it to a quantum object
-        a = tensor(Qobj(self.system['resonator'].annihilation_operator()), qeye(self.__device.params['device']['resonator']['ndim_r']))
+        kappa = self.__device.params['dynamics']['bath']['decay_rate']
 
         def __drive_time_dep(t):
-            return pulse.pulse_function(t) * (a * np.exp(1j * drive_freq * t)
-                                              + a.dag() * np.exp(-1j * drive_freq * t))
+            return pulse.pulse_function(t) * (self.__a * np.exp(1j * drive_freq * t)
+                                              + self.__a.dag() * np.exp(-1j * drive_freq * t))
 
         H1 = hbar * np.sqrt(kappa)
         H = [self.__device.dressed_H, [H1, __drive_time_dep]]
-        return H
+        self.__device.dressed_H = H
 
     def do_shot(self) -> Result:
         """
