@@ -12,7 +12,7 @@ from dtwin.physics.base import AbstractQuantumDevice
 from dtwin.system.exceptions import QuantumDynamicsException
 from dtwin.instruments.pulses import Pulse
 from qutip import (qeye, tensor, coherent , ket2dm, smesolve, lindblad_dissipator,
-                   liouvillian, parallel_map, spre, spost, expect, Qobj, destroy)
+                   liouvillian, parallel_map, spre, spost, expect, Qobj, destroy, basis)
 from qutip.solver import Result
 
 # Use JAX when present as the default GPU numerical implementation
@@ -63,6 +63,9 @@ class Dynamics:
 
         # Dissipation functions
         self.__langevin = None
+
+        # Arguments for use in functions for time dependent Hamiltonian
+        self.__args = None
 
     def set_device(self, device: AbstractQuantumDevice) -> None:
         """
@@ -261,7 +264,10 @@ class Dynamics:
 
         # Set initial $\rho$ state
         # TODO: investigate the impact of using 'analytic' vs 'operator'
-        self.__rho_0 = coherent(ndim_r + ndim_t, np.sqrt(self.__eval_rho_0), method='analytic')
+        # TODO: ensure that this is appropriate definition of coherent state
+        rho_r = coherent(ndim_r, np.sqrt(self.__eval_rho_0), method='analytic')
+        rho_t = basis(ndim_t, 0)
+        self.__rho_0 = tensor(rho_r, rho_t)
 
         # Adjusted operator from resonator
         op = Qobj(self.__device.get_ops()['resonator'])
@@ -287,6 +293,16 @@ class Dynamics:
         # Configure Langevin functions
         self.__langevin_setup()
 
+    def __first_drive_term(self, t, args):
+        pulse = args['pulse']
+        drive_freq = args['drive_freq']
+        return pulse.pulse_function(t) * np.exp(1j * drive_freq * t)
+    
+    def __second_drive_term(self, t, args):
+        pulse = args['pulse']
+        drive_freq = args['drive_freq']
+        return pulse.pulse_function(t) * np.exp(-1j * drive_freq * t)
+
     def add_drive(self, pulse: Pulse):
         """
         Returns the dressed Hamiltonian with a drive term. Uses interaction Hamiltonian between
@@ -307,16 +323,14 @@ class Dynamics:
 
         drive_freq = pulse.frequency
         kappa = self.__device.params['dynamics']['bath']['decay_rate']
-
-        def __first_drive_term(t):
-            return pulse.pulse_function(t) * np.exp(1j * drive_freq * t)
-        
-        def __second_drive_term(t):
-            return pulse.pulse_function(t) * np.exp(-1j * drive_freq * t)
         
         H1 = hbar * np.sqrt(kappa) * self.__a
         H2 = hbar * np.sqrt(kappa) * self.__a.dag()
-        H = [self.__device.dressed_H, [H1, __first_drive_term], [H2, __second_drive_term]]
+
+        args = {'pulse': pulse, 'drive_freq': drive_freq}
+        self.__args = args
+
+        H = [self.__device.dressed_H, [H1, self.__first_drive_term], [H2, self.__second_drive_term]]
         self.__device.dressed_H = H
 
     def do_shot(self) -> Result:
@@ -347,6 +361,7 @@ class Dynamics:
             heterodyne=True,
             e_ops=self.__eops,
             ntraj=1,
-            options=options
+            options=options,
+            args=self.__args
         )
     
