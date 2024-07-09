@@ -56,7 +56,10 @@
       "sub_samples": 50,
       "draft": false
     },
-      "maxtime": 10
+      "time": {
+        "maxtime": 10,
+        "resolution": 1000
+      }
   },
   "service": {
     "port": 4005
