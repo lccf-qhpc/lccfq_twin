@@ -308,12 +308,15 @@ class Dynamics:
         drive_freq = pulse.frequency
         kappa = self.__device.params['dynamics']['bath']['decay_rate']
 
-        def __drive_time_dep(t):
-            return pulse.pulse_function(t) * (self.__a * np.exp(1j * drive_freq * t)
-                                              + self.__a.dag() * np.exp(-1j * drive_freq * t))
-
-        H1 = hbar * np.sqrt(kappa)
-        H = [self.__device.dressed_H, [H1, __drive_time_dep]]
+        def __first_drive_term(t):
+            return pulse.pulse_function(t) * np.exp(1j * drive_freq * t)
+        
+        def __second_drive_term(t):
+            return pulse.pulse_function(t) * np.exp(-1j * drive_freq * t)
+        
+        H1 = hbar * np.sqrt(kappa) * self.__a
+        H2 = hbar * np.sqrt(kappa) * self.__a.dag()
+        H = [self.__device.dressed_H, [H1, __first_drive_term], [H2, __second_drive_term]]
         self.__device.dressed_H = H
 
     def do_shot(self) -> Result:
@@ -336,13 +339,14 @@ class Dynamics:
         }
         
         return smesolve(
-            self.__device.get_dressed_H(),
-            ket2dm(self.__rho_0),
-            self.__timespan,
-            self.__cops,
-            self.__scops,
-            self.__eops,
-            ntraj=1,
+            H=self.__device.get_dressed_H(),
+            rho0=ket2dm(self.__rho_0),
+            tlist=self.__timespan,
+            c_ops=self.__cops,
+            sc_ops=self.__scops,
             heterodyne=True,
+            e_ops=self.__eops,
+            ntraj=1,
             options=options
         )
+    
