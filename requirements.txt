@@ -71,7 +71,8 @@ python-dateutil==2.9.0.post0
 pytz==2024.1
 PyWavelets==1.4.1
 pyzmq==26.0.3
-qutip==5.0.2
+git+https://github.com/qutip/qutip.git#egg=qutip
+git+https://github.com/qutip/qutip-jax.git#egg=qutip_jax
 reactivex==4.0.4
 referencing==0.35.1
 requests==2.31.0
@@ -99,6 +100,8 @@ traitlets==5.14.3
 typeguard==2.13.3
 typing_extensions==4.11.0
 urllib3==2.2.1
+versioningit==3.1.1
 wcwidth==0.2.13
 webencodings==0.5.1
 yarg==0.1.9
+-e .
