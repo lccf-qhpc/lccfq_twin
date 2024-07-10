@@ -87,10 +87,10 @@ class TLineTransmonDevice(AbstractQuantumDevice):
 
         # Define the frequency of the transmon
         self.qubit_frequency = (np.sqrt(8 * self.params['device']['transmon']['EJ'] * self.params['device']['transmon']['EC'])
-                        - self.params['device']['transmon']['EC']) / hbar
+                        - self.params['device']['transmon']['EC'])
         
         # Define the frequency of the resonator
-        self.resonator_frequency = self.params['device']['resonator']['Eres'] / hbar
+        self.resonator_frequency = self.params['device']['resonator']['Eres']
 
     def validate_params(self) -> bool:
         """
