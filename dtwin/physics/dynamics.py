@@ -226,24 +226,24 @@ class Dynamics:
         __D1 = self.__L + self.__D
 
         # In functions below, state assumed to be vectorized density matrix
-        def d1(t, state):
-            return __D1 * state
+        # def d1(t, state):
+        #     return __D1 * state
 
         # Setup diffusion function (for heterodyne detection)
         __D21 = spre(self.__cops[0]) + spost(self.__cops[0].dag())
         __D22 = spre(self.__cops[0]) + spost(self.__cops[0].dag())
 
-        def d2(t, state):
-            exp_1 = expect(Qobj(__D21.full()), Qobj(state.full()))
-            drho_1 = __D21*state - exp_1*state
+        # def d2(t, state):
+        #     exp_1 = expect(Qobj(__D21.full()), Qobj(state.full()))
+        #     drho_1 = __D21*state - exp_1*state
 
-            exp_2 = expect(Qobj(__D22.full()), Qobj(state.full()))
-            drho_2 = __D22 * state - exp_2 * state
+        #     exp_2 = expect(Qobj(__D22.full()), Qobj(state.full()))
+        #     drho_2 = __D22 * state - exp_2 * state
 
-            return np.vstack([1.0 / np.sqrt(2) * drho_1, -1.0j / np.sqrt(2) * drho_2])
+        #     return np.vstack([1.0 / np.sqrt(2) * drho_1, -1.0j / np.sqrt(2) * drho_2])
 
-        self.__langevin['d1'] = d1
-        self.__langevin['d2'] = d2
+        # self.__langevin['d1'] = d1
+        # self.__langevin['d2'] = d2
 
     def __internal_qutip_setup(self):
         """
@@ -278,6 +278,9 @@ class Dynamics:
         self.__x = self.__a + self.__a.dag()
         self.__y = -1.0j*(self.__a - self.__a.dag())
 
+        # Define remaining terms from parameters
+        self.set_from_params(self.__device.params)
+        
         # Collapse operators and expectation of operators
         self.__cops = [tensor(destroy(ndim_r), destroy(ndim_t).dag()), tensor(destroy(ndim_r).dag(), destroy(ndim_t))]
         self.__scops = [
@@ -361,7 +364,7 @@ class Dynamics:
             heterodyne=True,
             e_ops=self.__eops,
             ntraj=1,
-            options=options,
-            args=self.__args
+            # options=options,
+            # args=self.__args
         )
     

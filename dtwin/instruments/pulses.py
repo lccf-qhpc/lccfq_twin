@@ -170,12 +170,12 @@ class Pulse:
         pulse.quadrature = self.quadrature * other.quadrature
         pulse.t = self.t
 
-        def _prod_pulse_funcs(t):
-            re = self.pulse_function(t).real * other.pulse_function(t).real
-            im = self.pulse_function(t).imag * other.pulse_function(t).imag
-            return re + 1j * im
+        # def _prod_pulse_funcs(t):
+        #     re = self.pulse_function(t).real * other.pulse_function(t).real
+        #     im = self.pulse_function(t).imag * other.pulse_function(t).imag
+        #     return re + 1j * im
 
-        pulse.pulse_func_list.append(_prod_pulse_funcs)
+        # pulse.pulse_func_list.append(_prod_pulse_funcs)
         return pulse
         
     def pulse_function(self, t: float) -> float:
