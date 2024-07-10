@@ -22,14 +22,16 @@
   "signals": {
     "pulses": {
       "constant": {
-        "frequency": 3,
-        "end": 5,
+        "frequency": 3e9,
+        "end": 1e-8,
+        "start": 0,
         "amp": 3
       },
       "gaussian": {
-        "frequency": 2,
-        "end": 5,
-        "nsigma": 6
+        "frequency": 50e6,
+        "end": 1e-8,
+        "start": 0,
+        "nsigma": 3
       }
     },
     "signal_processors": {
@@ -55,7 +57,11 @@
     "solver": {
       "sub_samples": 50,
       "draft": false
-    }
+    },
+      "time": {
+        "maxtime": 10,
+        "resolution": 1000
+      }
   },
   "service": {
     "port": 4005

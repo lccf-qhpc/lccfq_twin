@@ -4,7 +4,7 @@ import json
 from dtwin.physics.devices import TLineTransmonDevice, DeviceType
 from qutip import destroy, qeye, tensor
 import numpy as np
-# from dtwin.physics.dynamics import Dynamics
+from dtwin.physics.dynamics import Dynamics
 
 path = os.path.abspath(os.path.join(os.path.dirname(__file__),
                                     '../../dtwin/conf/tl-transmon.json'))

@@ -21,6 +21,7 @@ equinox==0.11.4
 executing==2.0.1
 fastjsonschema==2.19.1
 fonttools==4.50.0
+hvplot==0.10.0
 idna==3.6
 imagesize==1.4.1
 influxdb==5.3.1
@@ -52,6 +53,7 @@ numpy==1.24.4
 opt-einsum==3.3.0
 optimistix==0.0.7
 packaging==24.0
+pandas==2.2.2
 pandocfilters==1.5.1
 parso==0.8.4
 pexpect==4.9.0
@@ -64,18 +66,19 @@ ptyprocess==0.7.0
 pure-eval==0.2.2
 Pygments==2.17.2
 pyparsing==3.1.2
+pytest==8.2.2
 python-dateutil==2.9.0.post0
 pytz==2024.1
 PyWavelets==1.4.1
 pyzmq==26.0.3
-qutip==5.0.2
-qutip-jax==0.0.1
+git+https://github.com/qutip/qutip.git#egg=qutip
+git+https://github.com/qutip/qutip-jax.git#egg=qutip_jax
 reactivex==4.0.4
 referencing==0.35.1
 requests==2.31.0
 rpds-py==0.18.1
 scipy==1.13.1
-scqubits==4.0.0
+scqubits==4.1.0
 six==1.16.0
 snowballstemmer==2.2.0
 soupsieve==2.5
@@ -97,6 +100,8 @@ traitlets==5.14.3
 typeguard==2.13.3
 typing_extensions==4.11.0
 urllib3==2.2.1
+versioningit==3.1.1
 wcwidth==0.2.13
 webencodings==0.5.1
 yarg==0.1.9
+-e .

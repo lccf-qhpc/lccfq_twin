@@ -4,7 +4,7 @@ __author__ = "Santiago Nunez-Corrales, Oliver Wolff"
 __copyright__ = "Copyright 2024, University of Illinois Urbana-Champaign"
 
 import qutip
-# import qutip_jax
+import qutip_jax
 import numpy as np
 from typing import Dict, List
 from scipy.constants import hbar, k
@@ -12,7 +12,7 @@ from dtwin.physics.base import AbstractQuantumDevice
 from dtwin.system.exceptions import QuantumDynamicsException
 from dtwin.instruments.pulses import Pulse
 from qutip import (qeye, tensor, coherent , ket2dm, smesolve, lindblad_dissipator,
-                   liouvillian, parallel_map, spre, spost, expect, Qobj, destroy)
+                   liouvillian, parallel_map, spre, spost, expect, Qobj, destroy, basis)
 from qutip.solver import Result
 
 # Use JAX when present as the default GPU numerical implementation
@@ -63,6 +63,9 @@ class Dynamics:
 
         # Dissipation functions
         self.__langevin = None
+
+        # Arguments for use in functions for time dependent Hamiltonian
+        self.__args = None
 
     def set_device(self, device: AbstractQuantumDevice) -> None:
         """
@@ -138,7 +141,7 @@ class Dynamics:
         """
         self.__sub_samples = subsamples
 
-    def set_timespan(self, maxtime: float, resolution: int = 1000) -> None:
+    def set_timespan(self, maxtime: float = None, resolution: int = None) -> None:
         """
         Configure and set the timespan for the program.
 
@@ -146,7 +149,10 @@ class Dynamics:
         :param resolution: number of samples, defaults to 1000
         :return:
         """
-        self.__timespan = np.linspace(0.0, maxtime, num=resolution, endpoint=True)
+        if maxtime is None:
+            maxtime = self.__device.params['dynamics']['time']['maxtime']
+            resolution = self.__device.params['dynamics']['time']['resolution']
+        self.__timespan = np.linspace(0, maxtime, resolution, endpoint=True)
 
     def set_from_params(self, params: Dict) -> None:
         """
@@ -158,29 +164,29 @@ class Dynamics:
         """
 
         # Set parameters of the thermal bath
-        self.__decay_rate = params['bath']['decay_rate']
+        self.__decay_rate = params['dynamics']['bath']['decay_rate']
 
         # Set temperature and average photon number depending on what is available
-        if 'avg_nth' in params['bath'].keys():
-            self.__avg_nth = params['bath']['avg_nth']
+        if 'avg_nth' in params['dynamics']['bath'].keys():
+            self.__avg_nth = params['dynamics']['bath']['avg_nth']
             self.__T = self.__temp_from_nth(self.__avg_nth)
-        elif 'T' in params['bath'].keys():
-            self.__T = params['bath']['T']
+        elif 'T' in params['dynamics']['bath'].keys():
+            self.__T = params['dynamics']['bath']['T']
             self.__avg_nth = self.__nth_from_temp(self.__T)
         else:
             raise QuantumDynamicsException('Thermal bath parameter missing')
 
         # Set the initial state. At present, we only provide coherent states with a given
         # eigenvalue. In the future, we will provide Fock states and more alternatives.
-        if 'coherent' in params['state'].keys():
-            self.__eval_rho_0 = params['state']['eval_rho0']
+        if 'coherent' in params['dynamics']['state'].values():
+            self.__eval_rho_0 = params['dynamics']['state']['eval_rho0']
         else:
             raise QuantumDynamicsException('Undefined type of initial state')
 
         # Configure the solver. Based on execution data, `platen` will be the default. If
         # `draft` mode is active, we use Euler-Maruyama, which has a higher error for short
         # integration times (T < 150). For the moment, this is a user decision.
-        if params['solver']['draft']:
+        if params['dynamics']['solver']['draft']:
             self.__solver = 'euler-maruyama'
         else:
             self.__solver = 'platen'
@@ -196,7 +202,7 @@ class Dynamics:
         :param temp: temperature of the bath
         :return: average photon number
         """
-        return 1.0/(np.exp((hbar*self.__device['resonator'].params['Eres'])/(k*temp)) - 1)
+        return 1.0/(np.exp((self.__device.params['device']['resonator']['Eres'])/(k*temp)) - 1)
 
     def __temp_from_nth(self, nth: float) -> float:
         """
@@ -206,7 +212,7 @@ class Dynamics:
         :param nth: average photon number
         :return: temperature of the bath
         """
-        return -1.0*((hbar*self.__device['resonator'].params['Eres'])/(k))*np.log((1/nth) + 1)
+        return -1.0*((self.__device.params['device']['resonator']['Eres'])/(k))*np.log((1/nth) + 1)
 
     def __langevin_setup(self):
         """
@@ -220,24 +226,24 @@ class Dynamics:
         __D1 = self.__L + self.__D
 
         # In functions below, state assumed to be vectorized density matrix
-        def d1(t, state):
-            return __D1 * state
+        # def d1(t, state):
+        #     return __D1 * state
 
         # Setup diffusion function (for heterodyne detection)
         __D21 = spre(self.__cops[0]) + spost(self.__cops[0].dag())
         __D22 = spre(self.__cops[0]) + spost(self.__cops[0].dag())
 
-        def d2(t, state):
-            exp_1 = expect(Qobj(__D21.full()), Qobj(state.full()))
-            drho_1 = __D21*state - exp_1*state
+        # def d2(t, state):
+        #     exp_1 = expect(Qobj(__D21.full()), Qobj(state.full()))
+        #     drho_1 = __D21*state - exp_1*state
 
-            exp_2 = expect(Qobj(__D22.full()), Qobj(state.full()))
-            drho_2 = __D22 * state - exp_2 * state
+        #     exp_2 = expect(Qobj(__D22.full()), Qobj(state.full()))
+        #     drho_2 = __D22 * state - exp_2 * state
 
-            return np.vstack([1.0 / np.sqrt(2) * drho_1, -1.0j / np.sqrt(2) * drho_2])
+        #     return np.vstack([1.0 / np.sqrt(2) * drho_1, -1.0j / np.sqrt(2) * drho_2])
 
-        self.__langevin['d1'] = d1
-        self.__langevin['d2'] = d2
+        # self.__langevin['d1'] = d1
+        # self.__langevin['d2'] = d2
 
     def __internal_qutip_setup(self):
         """
@@ -248,36 +254,40 @@ class Dynamics:
         """
         if self.__device is None:
             raise QuantumDynamicsException('Quantum device not configured.')
+        
+        # set timespan for dynamics under consideration
+        self.set_timespan()
 
         # Obtain Fock dimension of (parts of the) system
-        ndim_r = self.__device.get_param('ndim_r')
-        ndim_t = self.__device.get_param('ndim_t')
+        ndim_r = self.__device.params['device']['resonator']['ndim_r']
+        ndim_t = self.__device.params['device']['transmon']['ndim_t']
 
         # Set initial $\rho$ state
         # TODO: investigate the impact of using 'analytic' vs 'operator'
-        self.__rho_0 = coherent(ndim_r + ndim_t, np.sqrt(self.__eval_rho_0), method='analytic')
+        # TODO: ensure that this is appropriate definition of coherent state
+        rho_r = coherent(ndim_r, np.sqrt(self.__eval_rho_0), method='analytic')
+        rho_t = basis(ndim_t, 0)
+        self.__rho_0 = tensor(rho_r, rho_t)
 
         # Adjusted operator from resonator
-        op = Qobj(self.__device.get_ops['resonator'])
+        op = Qobj(self.__device.get_ops()['resonator'])
         self.__a = tensor(op, qeye(ndim_t))
         self.__sigmam = tensor(qeye(ndim_r), destroy(ndim_t))
-
-        # FIXME: want to implement collapse operators for the transmon.
-        # Seems like scqubits doesn't implement these explicitly, so using generic ladder operators
-        # op_t = Qobj(self.__device.get_ops['transmon'])
-        # self.__n = tensor(qeye(ndim_r), op_t)
 
         # Operators in quadrature terms
         self.__x = self.__a + self.__a.dag()
         self.__y = -1.0j*(self.__a - self.__a.dag())
 
+        # Define remaining terms from parameters
+        self.set_from_params(self.__device.params)
+        
         # Collapse operators and expectation of operators
-        self.__cops = [tensor(destroy(ndim_r), destroy(ndim_t).dagger), tensor(destroy(ndim_r).dagger, destroy(ndim_t))]
+        self.__cops = [tensor(destroy(ndim_r), destroy(ndim_t).dag()), tensor(destroy(ndim_r).dag(), destroy(ndim_t))]
         self.__scops = [
             np.sqrt(self.__decay_rate * (1 + self.__avg_nth)) * self.__a,
             np.sqrt(self.__decay_rate * self.__avg_nth) * self.__a.dag(),
         ]
-        self.__eops = [self.__a.dag() * self.__a, self.__x, self.__y]
+        self.__eops = [self.__sigmam.dag() * self.__sigmam, self.__a.dag() * self.__a, self.__x, self.__y]
 
         # Superoperators
         self.__L = liouvillian(self.__device.get_dressed_H())
@@ -285,6 +295,16 @@ class Dynamics:
 
         # Configure Langevin functions
         self.__langevin_setup()
+
+    def first_drive_term(self, t, args):
+        pulse = args['pulse']
+        drive_freq = args['drive_freq']
+        return pulse.pulse_function(t) * np.exp(1j * drive_freq * t)
+    
+    def second_drive_term(self, t, args):
+        pulse = args['pulse']
+        drive_freq = args['drive_freq']
+        return pulse.pulse_function(t) * np.exp(-1j * drive_freq * t)
 
     def add_drive(self, pulse: Pulse):
         """
@@ -301,22 +321,20 @@ class Dynamics:
         :param pulse: Pulse that is used to drive the cavity
         :return: the dressed Hamiltonian with added drive
         """
-        if not all(pulse.t == self.__timespan):
-            raise QuantumDynamicsException('Drive pulse and dynamics timespans are not equivalent')
+        if pulse.t[-1] > self.__timespan[-1]:
+            raise QuantumDynamicsException('Drive pulse is longer than the timespan.')
 
         drive_freq = pulse.frequency
-        kappa = self.__device.params['bath']['decay_rate']
+        kappa = self.__device.params['dynamics']['bath']['decay_rate']
+        
+        H1 = hbar * np.sqrt(kappa) * self.__a
+        H2 = hbar * np.sqrt(kappa) * self.__a.dag()
 
-        # define creation operator and cast it to a quantum object
-        a = tensor(Qobj(self.system['resonator'].annihilation_operator()), qeye(self.__device.get_param('ndim_t')))
+        args = {'pulse': pulse, 'drive_freq': drive_freq}
+        self.__args = args
 
-        def __drive_time_dep(t):
-            return pulse.pulse_function(t) * (a * np.exp(1j * drive_freq * t)
-                                              + a.dag() * np.exp(-1j * drive_freq * t))
-
-        H1 = hbar * np.sqrt(kappa)
-        H = [self.__device.dressed_H, [H1, __drive_time_dep]]
-        return H
+        H = [self.__device.dressed_H, [H1, self.first_drive_term], [H2, self.second_drive_term]]
+        self.__device.dressed_H = H
 
     def do_shot(self) -> Result:
         """
@@ -338,13 +356,15 @@ class Dynamics:
         }
         
         return smesolve(
-            self.__device.get_dressed_H(),
-            ket2dm(self.__rho_0),
-            self.__timespan,
-            self.__cops,
-            self.__scops,
-            self.__eops,
-            ntraj=1,
+            H=self.__device.get_dressed_H(),
+            rho0=ket2dm(self.__rho_0),
+            tlist=self.__timespan,
+            c_ops=self.__cops,
+            sc_ops=self.__scops,
             heterodyne=True,
-            options=options
+            e_ops=self.__eops,
+            ntraj=1,
+            # options=options,
+            # args=self.__args
         )
+    
