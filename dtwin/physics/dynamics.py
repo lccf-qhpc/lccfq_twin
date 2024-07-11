@@ -277,9 +277,6 @@ class Dynamics:
         # Operators in quadrature terms
         self.__x = self.__a + self.__a.dag()
         self.__y = -1.0j*(self.__a - self.__a.dag())
-
-        # Define remaining terms from parameters
-        self.set_from_params(self.__device.params)
         
         # Collapse operators and expectation of operators
         self.__cops = [tensor(destroy(ndim_r), destroy(ndim_t).dag()), tensor(destroy(ndim_r).dag(), destroy(ndim_t))]
