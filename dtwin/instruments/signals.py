@@ -130,7 +130,7 @@ class Multiplier(SignalProcessor):
         super().__init__()
         self.type = ProcessorType.MULTIPLIER
 
-    def modulate_signals(self, pulses) -> Pulse:
+    def modulate_signals(pulses) -> Pulse:
         '''Create a modulated pulse from p1 and p2
         :param *pulses: pulses to be modulated
         :return: modulated pulse'''

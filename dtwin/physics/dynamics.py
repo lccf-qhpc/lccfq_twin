@@ -16,6 +16,7 @@ from qutip import (qeye, tensor, coherent , ket2dm, smesolve, lindblad_dissipato
 from qutip.solver import Result
 
 # Use JAX when present as the default GPU numerical implementation
+# TODO: Add below line back once jax dependency is sorted out
 # qutip.settings.core["default_dtype"] = "jax"
 
 
@@ -213,6 +214,23 @@ class Dynamics:
         :return: temperature of the bath
         """
         return -1.0*((self.__device.params['device']['resonator']['Eres'])/(k))*np.log((1/nth) + 1)
+    
+    # State assumed in below functions to be vectorized density matrix
+    def _d1(self, t, state):
+        __D1 = self.__L + self.__D
+        return __D1 * state
+    
+    def _d2(self, t, state):
+        __D21 = spre(self.__cops[0]) + spost(self.__cops[0].dag())
+        __D22 = spre(self.__cops[0]) + spost(self.__cops[0].dag())
+
+        exp_1 = expect(Qobj(__D21.full()), Qobj(state.full()))
+        drho_1 = __D21*state - exp_1*state
+
+        exp_2 = expect(Qobj(__D22.full()), Qobj(state.full()))
+        drho_2 = __D22 * state - exp_2 * state
+
+        return np.vstack([1.0 / np.sqrt(2) * drho_1, -1.0j / np.sqrt(2) * drho_2])
 
     def __langevin_setup(self):
         """
@@ -222,28 +240,8 @@ class Dynamics:
         """
         self.__langevin = {}
 
-        # Setup drift function
-        __D1 = self.__L + self.__D
-
-        # In functions below, state assumed to be vectorized density matrix
-        # def d1(t, state):
-        #     return __D1 * state
-
-        # Setup diffusion function (for heterodyne detection)
-        __D21 = spre(self.__cops[0]) + spost(self.__cops[0].dag())
-        __D22 = spre(self.__cops[0]) + spost(self.__cops[0].dag())
-
-        # def d2(t, state):
-        #     exp_1 = expect(Qobj(__D21.full()), Qobj(state.full()))
-        #     drho_1 = __D21*state - exp_1*state
-
-        #     exp_2 = expect(Qobj(__D22.full()), Qobj(state.full()))
-        #     drho_2 = __D22 * state - exp_2 * state
-
-        #     return np.vstack([1.0 / np.sqrt(2) * drho_1, -1.0j / np.sqrt(2) * drho_2])
-
-        # self.__langevin['d1'] = d1
-        # self.__langevin['d2'] = d2
+        self.__langevin['d1'] = self._d1
+        self.__langevin['d2'] = self._d2
 
     def __internal_qutip_setup(self):
         """
@@ -345,11 +343,12 @@ class Dynamics:
         if self.__timespan is None:
             raise QuantumDynamicsException('Timespan not configured.')
         
+        # TODO: add options class back once jax and parallel processing sorted out
         options = {
-            'method': self.__solver,
-            'store_final_state': True,
-            'map': 'parallel',
-            'dt': self.__timespan[-1] / len(self.__timespan)
+            # 'method': self.__solver,
+            # 'store_final_state': True,
+            # 'map': 'parallel',
+            # 'dt': self.__timespan[-1] / len(self.__timespan)
         }
         
         return smesolve(
@@ -361,7 +360,7 @@ class Dynamics:
             heterodyne=True,
             e_ops=self.__eops,
             ntraj=1,
-            # options=options,
-            # args=self.__args
+            options=options,
+            args=self.__args
         )
     
