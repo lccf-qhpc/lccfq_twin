@@ -9,10 +9,10 @@ from abc import abstractmethod
 from scipy.signal import gausspulse
 import numpy as np
 import matplotlib.pyplot as plt
-import pandas as pd
-import hvplot.pandas
-pd.options.plotting.backend = 'holoviews'
-import panel as pn
+# import pandas as pd
+# import hvplot.pandas
+# pd.options.plotting.backend = 'holoviews'
+# import panel as pn
 
 # number of points sampled for each pulse
 SAMPLES = 1000
@@ -130,6 +130,7 @@ class Pulse:
         nsigma = self.nsigma if self.nsigma is not None else other.nsigma
         # FIXME: output frequency not correct. from trial and error, the max frequency
         # seems to mostly be the peak-to-peak frequency of the summed pulse. Using that for now.
+        # This function likely won't be used much, but should still be fixed.
         pulse = Pulse(max(self.frequency, other.frequency), self.end,
                       self.start, self.amp+other.amp, nsigma)
         
@@ -140,6 +141,11 @@ class Pulse:
         pulse.pulse_func_list.extend(self.pulse_func_list)
         pulse.pulse_func_list.extend(other.pulse_func_list)
         return pulse
+    
+    def _prod_pulse_funcs(self, p1, p2, t):
+        re = p1.pulse_function(t).real * p2.pulse_function(t).real
+        im = p1.pulse_function(t).imag * p2.pulse_function(t).imag
+        return re + 1j * im
     
     def __mul__(self, other):
         """
@@ -170,12 +176,7 @@ class Pulse:
         pulse.quadrature = self.quadrature * other.quadrature
         pulse.t = self.t
 
-        # def _prod_pulse_funcs(t):
-        #     re = self.pulse_function(t).real * other.pulse_function(t).real
-        #     im = self.pulse_function(t).imag * other.pulse_function(t).imag
-        #     return re + 1j * im
-
-        # pulse.pulse_func_list.append(_prod_pulse_funcs)
+        pulse.pulse_func_list.append(lambda t: self._prod_pulse_funcs(self, other, t))
         return pulse
         
     def pulse_function(self, t: float) -> float:
@@ -225,6 +226,7 @@ class GaussianPulse(Pulse):
     def __init__(self, frequency: float, end: float, start: float=0,
                  amp: float=1, nsigma: float=3, samples: int=1000, phase: float=0) -> None:
         super().__init__(frequency, end, start, amp, nsigma, samples)
+        # TODO: verify we don't want to use scipy implementation of gausspulse
         # temp_t = np.linspace(-self.length/2, self.length/2, samples)
         # bw = self.nsigma / (self.length * self.frequency)
         # inphase, quadrature = gausspulse(temp_t,

@@ -22,14 +22,14 @@
   "signals": {
     "pulses": {
       "constant": {
-        "frequency": 3e9,
-        "end": 1e-8,
+        "frequency": 3,
+        "end": 0.8,
         "start": 0,
         "amp": 3
       },
       "gaussian": {
-        "frequency": 50e6,
-        "end": 1e-8,
+        "frequency": 50,
+        "end": 0.8,
         "start": 0,
         "nsigma": 3
       }
@@ -60,7 +60,7 @@
     },
       "time": {
         "maxtime": 100,
-        "resolution": 100
+        "resolution": 1000
       }
   },
   "service": {
