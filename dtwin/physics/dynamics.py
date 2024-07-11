@@ -16,7 +16,7 @@ from qutip import (qeye, tensor, coherent , ket2dm, smesolve, lindblad_dissipato
 from qutip.solver import Result
 
 # Use JAX when present as the default GPU numerical implementation
-qutip.settings.core["default_dtype"] = "jax"
+# qutip.settings.core["default_dtype"] = "jax"
 
 
 class Dynamics:
