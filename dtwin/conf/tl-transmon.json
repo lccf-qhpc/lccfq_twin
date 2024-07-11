@@ -6,10 +6,10 @@
     "name": "fake-vanilla",
     "resonator": {
       "Eres": 1.0,
-      "ndim_r": 20
+      "ndim_r": 2
     },
     "transmon": {
-      "EC": 5.0,
+      "EC": 0.5,
       "EJ": 30.0,
       "ng": 0.0,
       "ndim_t": 2,
@@ -59,8 +59,8 @@
       "draft": false
     },
       "time": {
-        "maxtime": 10,
-        "resolution": 1000
+        "maxtime": 200,
+        "resolution": 5000
       }
   },
   "service": {
