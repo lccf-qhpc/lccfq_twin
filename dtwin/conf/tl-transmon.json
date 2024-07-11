@@ -59,8 +59,8 @@
       "draft": false
     },
       "time": {
-        "maxtime": 200,
-        "resolution": 5000
+        "maxtime": 100,
+        "resolution": 100
       }
   },
   "service": {
