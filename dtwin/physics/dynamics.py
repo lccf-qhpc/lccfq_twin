@@ -349,6 +349,7 @@ class Dynamics:
             # 'store_final_state': True,
             # 'map': 'parallel',
             # 'dt': self.__timespan[-1] / len(self.__timespan)
+            'dt': 0.01
         }
         
         return smesolve(
