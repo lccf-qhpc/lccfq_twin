@@ -132,7 +132,7 @@ class Multiplier(SignalProcessor):
 
     def modulate_signals(pulses) -> Pulse:
         '''Create a modulated pulse from p1 and p2
-        :param *pulses: pulses to be modulated
+        :param pulses: pulses to be modulated
         :return: modulated pulse'''
 
         if not all([isinstance(p, Pulse) for p in pulses]):
