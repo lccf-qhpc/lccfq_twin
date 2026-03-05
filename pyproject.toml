@@ -1,0 +1,39 @@
+[project]
+name = "dtwin"
+dynamic = ["version"]
+description = "Quantum Digital Twin for Superconducting Device Readout"
+readme = "README.md"
+license = { file = "LICENSE" }
+requires-python = ">=3.10"
+dependencies = [
+    "numpy",
+    "scipy",
+    "matplotlib",
+    "jax",
+    "scqubits",
+    "pyzmq",
+    "qutip",
+    "qutip-jax",
+    "labcore",
+]
+
+[project.optional-dependencies]
+dev = ["pytest"]
+docs = [
+    "sphinx",
+    "pydata-sphinx-theme",
+]
+
+[build-system]
+requires = ["setuptools>=61", "versioningit"]
+build-backend = "setuptools.build_meta"
+
+[tool.versioningit]
+default-version = "0.0.0+unknown"
+
+[tool.setuptools.packages.find]
+where = ["."]
+include = ["dtwin*"]
+
+[tool.uv.sources]
+labcore = { git = "https://github.com/toolsforexperiments/labcore" }
